@@ -11,7 +11,8 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - Code e coordinamento asincrono: Redis + Celery.
 - Comunicazione app/backend: REST API per comandi e dati, WebSocket per aggiornamenti in tempo reale.
 - Dieci worker indipendenti, uno per ciascun bot, coordinati dal sistema centrale.
-- AI modulare multi-modello: selezione del modello in base al compito e alle capacità necessarie, con controllo costi, fallback e limiti di consumo.
+- AI modulare multi-modello con LiteLLM come gateway centrale obbligatorio: più provider, selezione per task in base a qualità, complessità e costo, fallback automatico e tracking centralizzato; nessun bot può collegarsi direttamente ai provider.
+- Dati personali e finanziari minimizzati prima dell'invio; modelli/provider ammessi solo dopo verifica di regione UE, DPA, sub-responsabili e trasferimenti.
 - Client Flutter multipiattaforma.
 - Interfaccia: Apple Liquid Glass, tema Light come impostazione iniziale, superfici chiare traslucide, blur morbido, riflessi e bordi discreti, profondità e animazioni fluide; minimalismo e leggibilità prima degli effetti.
 - L'utente gestisce inizialmente il progetto da iPhone e non vuole acquistare server o servizi nella fase iniziale di sviluppo.
@@ -57,6 +58,7 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - Fonti previste: collegamento bancario in sola lettura e documenti/fatture/ricevute.
 - Nessuna disposizione di pagamento o modifica del conto bancario.
 - Riconosce e registra esclusivamente i movimenti relativi a RESSAI; ignora i movimenti personali o estranei.
+- I movimenti dubbi o non verificabili non vengono classificati automaticamente e restano esclusi finché non vengono chiariti.
 - Dashboard in tempo reale e report mensile.
 - Calcola il capitale realmente disponibile sottraendo riserve, spese previste e impegni/acquisti già approvati.
 - Gestisce riserve distinte per obblighi fiscali, sicurezza e crescita.
@@ -67,11 +69,13 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 ### 3.4 Gestore Acquisti
 - Riceve opportunità da Cercatore, Controllore e Analista.
 - Verifica in tempo reale il capitale libero comunicato dalla Contabilità, al netto di riserve, spese previste e acquisti già approvati.
+- Non applica un limite fisso per singolo acquisto: il solo limite è il capitale effettivamente disponibile, senza superare gli impegni già riservati.
 - Presenta una dashboard comparativa interattiva e futuristica, coerente con Liquid Glass.
 - L'utente decide personalmente quali prodotti acquistare: può selezionare un prodotto, più prodotti oppure nessuno.
 - Ogni singolo acquisto richiede una propria approvazione; approvare una selezione non autorizza automaticamente altri acquisti o variazioni.
 - Il bot non invia ordini né pagamenti: l'approvazione è un'autorizzazione circoscritta, non un'autorizzazione generale.
 - Aggiorna il budget automaticamente quando la Contabilità comunica variazioni del capitale disponibile.
+- Se ordini o pagamenti falliscono, aggiorna lo stato, verifica l'esito prima di liberare il capitale, notifica l'utente e non ritenta senza una nuova approvazione.
 - Se il budget AI si esaurisce, riduce le attività e non sfora.
 
 ### 3.5 Cercatore
@@ -163,7 +167,9 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - Totale tecnico iniziale pianificato: 50 EUR/mese, da verificare sui costi effettivi dei servizi.
 - Ogni aumento richiede avviso preventivo con motivazione e costi e autorizzazione esplicita.
 - Il capitale commerciale non copre automaticamente costi AI o infrastruttura. Eventuale uso eccezionale soltanto con consenso esplicito; priorità agli utili netti effettivamente realizzati.
-- Esaurito il budget AI: ottimizzare modelli, ridurre frequenza e sospendere attività non essenziali; nessuno sforamento automatico.
+- Il budget AI di 30 €/mese è condiviso tra i dieci bot e può essere redistribuito autonomamente tra categorie AI entro il tetto, senza aumento.
+- Esaurito o insufficiente il budget: proteggere sempre sicurezza, database, backup e funzioni essenziali; scegliere alternative AI economiche senza sacrificare sicurezza/qualità essenziale, rallentare o sospendere attività non essenziali; nessuno sforamento automatico.
+- Il budget infrastruttura resta separato a 20 €/mese; ogni aumento richiede avviso e autorizzazione.
 - La disponibilità commerciale è: liquidità verificata meno riserve fiscali/sicurezza/crescita, spese previste e impegni approvati.
 - La Contabilità è la fonte autorevole del capitale libero; il Gestore Acquisti riceve l'aggiornamento in tempo reale.
 - Nessun bot può modificare i limiti o spostare fondi.

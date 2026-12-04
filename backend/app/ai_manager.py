@@ -12,6 +12,7 @@ from app.budget import (
 )
 from app.core import settings
 from app.db import SessionLocal
+from app.audit import record_audit_event
 
 class AIConfigurationError(Exception):
     pass
@@ -109,6 +110,27 @@ def select_model(
     candidates.sort(key=lambda item: (item[0], item[1], item[2]))
     return candidates[0][3]
 
+async def _audit_uncertain_ai_call(
+    *,
+    bot_code: str,
+    idempotency_key: str,
+    profile: AIModelProfile,
+    reason: str,
+) -> None:
+    async with SessionLocal() as session:
+        await record_audit_event(
+            session,
+            actor_type="bot",
+            actor_id=bot_code,
+            action="ai.call.outcome_uncertain",
+            resource_type="ai_request",
+            resource_id=idempotency_key,
+            outcome="reconciliation_required",
+            details={"model_alias": profile.alias, "provider": profile.provider, "reason": reason},
+            correlation_id=idempotency_key,
+        )
+        await session.commit()
+
 class AIManager:
     async def complete(
         self,
@@ -153,6 +175,18 @@ class AIManager:
                 raise AIRequestAlreadyProcessed(
                     "Richiesta già prenotata o elaborata; non viene inviata una seconda volta."
                 ) from exc
+            await record_audit_event(
+                session,
+                actor_type="bot",
+                actor_id=bot_code,
+                action="ai.budget_reserved",
+                resource_type="ai_request",
+                resource_id=idempotency_key,
+                outcome="reserved",
+                details={"model_alias": profile.alias, "provider": profile.provider,
+                         "estimated_cost_eur": str(estimate), "task": task},
+                correlation_id=idempotency_key,
+            )
             await session.commit()
 
         url = settings.litellm_base_url.rstrip("/") + "/chat/completions"
@@ -173,14 +207,34 @@ class AIManager:
             except httpx.HTTPError as exc:
                 # The gateway may have forwarded the request before the connection failed.
                 # Keep the reservation until a reconciliation process determines the charge.
+                await _audit_uncertain_ai_call(
+                    bot_code=bot_code, idempotency_key=idempotency_key, profile=profile,
+                    reason="network_error",
+                )
                 raise AIProviderError("Esito LiteLLM incerto; prenotazione mantenuta per riconciliazione.") from exc
 
         if response.status_code in {400, 401, 403, 404, 422}:
             async with SessionLocal() as session:
                 await release_budget_reservation(session, reservation_id=reservation.id)
+                await record_audit_event(
+                    session,
+                    actor_type="bot",
+                    actor_id=bot_code,
+                    action="ai.call.rejected",
+                    resource_type="ai_request",
+                    resource_id=idempotency_key,
+                    outcome=f"http_{response.status_code}",
+                    details={"model_alias": profile.alias, "provider": profile.provider,
+                             "reservation_id": reservation.id},
+                    correlation_id=idempotency_key,
+                )
                 await session.commit()
             raise AIProviderError(f"LiteLLM ha rifiutato la richiesta ({response.status_code}).")
         if response.status_code < 200 or response.status_code >= 300:
+            await _audit_uncertain_ai_call(
+                bot_code=bot_code, idempotency_key=idempotency_key, profile=profile,
+                reason=f"http_{response.status_code}",
+            )
             raise AIProviderError(
                 f"LiteLLM non ha completato la richiesta ({response.status_code}); "
                 "prenotazione mantenuta per riconciliazione."
@@ -194,6 +248,10 @@ class AIManager:
             choices = result["choices"]
             content = choices[0]["message"]["content"]
         except (ValueError, KeyError, TypeError, IndexError) as exc:
+            await _audit_uncertain_ai_call(
+                bot_code=bot_code, idempotency_key=idempotency_key, profile=profile,
+                reason="invalid_response_or_missing_usage",
+            )
             raise AIProviderError(
                 "Risposta LiteLLM incompleta; prenotazione mantenuta per riconciliazione."
             ) from exc
@@ -209,6 +267,24 @@ class AIManager:
                 reservation_id=reservation.id,
                 actual_amount_eur=actual_cost,
                 usage_units=Decimal(prompt_tokens + completion_tokens),
+            )
+            await record_audit_event(
+                session,
+                actor_type="bot",
+                actor_id=bot_code,
+                action="ai.call.completed",
+                resource_type="ai_request",
+                resource_id=idempotency_key,
+                outcome=settled.status,
+                details={
+                    "model_alias": profile.alias,
+                    "provider": profile.provider,
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
+                    "actual_cost_eur": str(actual_cost),
+                    "budget_overrun": settled.status == "overrun",
+                },
+                correlation_id=idempotency_key,
             )
             await session.commit()
 
