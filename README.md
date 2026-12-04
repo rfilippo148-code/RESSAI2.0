@@ -12,7 +12,7 @@ RESSAI is being developed as a coordinated business-automation platform with ten
 - Redis + Celery asynchronous queues.
 - REST API for commands/data and an authenticated, user-scoped Redis-backed WebSocket event stream (client integration still pending).
 - Ten independent bot workers.
-- Modular multi-model AI with task-based model selection and strict spending controls.
+- LiteLLM central AI gateway scaffold with a multi-provider model catalog to be configured, task-based routing and strict budget reservations.
 - EU-only location for application data, database, documents, photos, logs, telemetry and backups.
 
 ## The ten bots

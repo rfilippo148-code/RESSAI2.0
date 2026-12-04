@@ -7,6 +7,8 @@ x-backend-common: &backend-common
     APP_ENV: development
     DATABASE_URL: postgresql+asyncpg://ressai:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/ressai
     REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
+    LITELLM_BASE_URL: http://litellm:4000
+    LITELLM_API_KEY: ${LITELLM_API_KEY:-}
   depends_on:
     db:
       condition: service_healthy
@@ -20,6 +22,22 @@ services:
     profiles: ["application"]
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports: ["127.0.0.1:8000:8000"]
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.108.20
+    profiles: ["application"]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      DATABASE_URL: postgresql://ressai:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Set LITELLM_SALT_KEY in .env}
+    volumes:
+      - ./infrastructure/litellm/config.yaml:/app/config.yaml:ro
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
 
   worker-vendite:
     <<: *backend-common
