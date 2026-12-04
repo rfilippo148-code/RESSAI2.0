@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class RessaiEventStream {
@@ -38,7 +39,7 @@ class RessaiEventStream {
         query: null,
         fragment: null,
       );
-      final channel = WebSocketChannel.connect(
+      final channel = IOWebSocketChannel.connect(
         uri,
         headers: {'Authorization': 'Bearer $token'},
       );
