@@ -19,7 +19,7 @@ RESSAI is being developed as a coordinated business-automation platform with ten
 
 Vendite, Magazzino, Contabilità, Gestore Acquisti, Cercatore, Controllore, Analista, Fotografo, Segreteria and Controllo Sistema.
 
-The approved functional baseline is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). The consolidated end-to-end design, architecture, data model, security boundaries, workflows, integrations, release gates and implementation status are in [docs/MASTER_DESIGN.md](docs/MASTER_DESIGN.md). The detailed technical design currently contains 35 numbered chapters covering architecture, security, data model, API contracts, all ten bots, end-to-end workflows, Flutter screens, threat model, operational runbooks and implementation backlog. These are design drafts under review, not a declaration that the features are implemented. See the [detailed design index](docs/DETAILED_DESIGN/README.md).
+The approved functional baseline is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). The consolidated end-to-end design, architecture, data model, security boundaries, workflows, integrations, release gates and implementation status are in [docs/MASTER_DESIGN.md](docs/MASTER_DESIGN.md). The detailed technical design currently contains 36 numbered chapters covering architecture, security, data model, API contracts, all ten bots, end-to-end workflows, Flutter screens, threat model, operational runbooks and implementation backlog. These are design drafts under review, not a declaration that the features are implemented. See the [detailed design index](docs/DETAILED_DESIGN/README.md).
 
 ## Financial boundaries
 

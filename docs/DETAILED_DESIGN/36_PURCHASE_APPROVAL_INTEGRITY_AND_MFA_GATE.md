@@ -1,0 +1,20 @@
+# DD-36 — Integrità delle richieste di acquisto e gate MFA
+
+Stato: hash dei parametri implementato; MFA reale non ancora integrata.
+
+## Controlli implementati
+
+- Ogni nuova richiesta salva un SHA-256 canonico dei parametri economici e identificativi: descrizione, venditore, riferimento prodotto, quantità, importo EUR, valuta e scadenza.
+- L'endpoint di approvazione richiede l'header `X-Approval-Hash` corrispondente all'hash mostrato al proprietario.
+- Il backend ricalcola l'hash dai dati persistiti e rifiuta hash assente, malformato o non corrispondente.
+- La chiave idempotenza non può riutilizzarsi per parametri differenti.
+- Le richieste legacy prive di hash non possono essere approvate: devono essere ricreate.
+- In produzione le approvazioni sono bloccate finché il livello di autenticazione non dimostra MFA recente. La route attuale passa intenzionalmente `mfa_verified=False`: il gate è fail-closed, non simula una MFA.
+
+## Limiti residui
+
+L'hash copre i campi oggi presenti nel modello, ma non sostituisce il futuro snapshot completo con prove, variante, condizione, costo accessorio, versione Analista/Controllore e capitale verificato. Il supporto MFA (TOTP/passkey, recovery, revoca e freschezza) deve essere implementato nell'autenticazione e collegato al gate. Non attivare operazioni reali.
+
+## Test
+
+Test unitari verificano stabilità canonica, sensibilità alle variazioni dei parametri, rifiuto di hash errati e blocco MFA in produzione. La migrazione 0011 deve essere eseguita negli ambienti prima di distribuire il codice.

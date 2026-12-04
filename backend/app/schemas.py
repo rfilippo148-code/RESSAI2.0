@@ -36,6 +36,7 @@ class PurchaseRequestRead(BaseModel):
     quantity: int
     amount_eur: Decimal
     currency: str
+    request_hash: str | None
     status: str
     requested_by: str
     approved_by: str | None

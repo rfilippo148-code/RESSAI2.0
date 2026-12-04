@@ -3,7 +3,7 @@ import hmac
 from pathlib import Path
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -18,6 +18,7 @@ from app.core import settings
 from app.rate_limit import enforce_login_rate_limit, LoginRateLimitExceeded
 from redis.asyncio import Redis
 from app.notifications import notify_user
+from app.purchase_integrity import build_purchase_request_hash, ensure_mfa_verified, verify_purchase_request_hash, MFARequired
 
 router = APIRouter(prefix="/api/v1")
 bearer = HTTPBearer(auto_error=False)
@@ -143,6 +144,12 @@ async def create_purchase_request(
 ):
     request_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(hours=24)
+    request_hash = build_purchase_request_hash(
+        description=payload.description, vendor=payload.vendor,
+        product_reference=payload.product_reference, quantity=payload.quantity,
+        amount_eur=payload.amount_eur, currency=payload.currency, expires_at=expires_at,
+    )
     statement = (
         pg_insert(PurchaseApproval)
         .values(
@@ -156,7 +163,8 @@ async def create_purchase_request(
             idempotency_key=payload.idempotency_key,
             status="pending",
             requested_by=user.id,
-            expires_at=now + timedelta(hours=24),
+            expires_at=expires_at,
+            request_hash=request_hash,
         )
         .on_conflict_do_nothing(index_elements=["idempotency_key"])
         .returning(PurchaseApproval.id)
@@ -174,6 +182,7 @@ async def create_purchase_request(
             and existing.quantity == payload.quantity
             and existing.amount_eur == payload.amount_eur
             and existing.currency == payload.currency
+            and existing.request_hash == request_hash
         )
         if not same_request:
             raise HTTPException(status_code=409, detail="Chiave idempotenza già usata per una richiesta diversa.")
@@ -196,6 +205,7 @@ async def create_purchase_request(
             "amount_eur": str(request.amount_eur),
             "currency": request.currency,
             "expires_at": request.expires_at.isoformat(),
+            "request_hash": request.request_hash,
         },
         correlation_id=payload.idempotency_key,
     )
@@ -213,7 +223,13 @@ async def approve_purchase_request(
     request_id: str,
     owner: User = Depends(owner_user),
     session: AsyncSession = Depends(get_db),
+    approval_hash: str = Header(alias="X-Approval-Hash"),
 ):
+    # Production approvals remain fail-closed until a real MFA challenge is integrated.
+    try:
+        ensure_mfa_verified(app_env=settings.app_env, mfa_verified=False)
+    except MFARequired as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     # Serialize approvals so concurrent requests cannot spend the same available capital.
     await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     request = await session.scalar(
@@ -224,6 +240,8 @@ async def approve_purchase_request(
     now = datetime.now(timezone.utc)
     if request.status != "pending":
         raise HTTPException(status_code=409, detail="La richiesta non è più in attesa; l'approvazione non è riutilizzabile.")
+    if not verify_purchase_request_hash(request, approval_hash):
+        raise HTTPException(status_code=409, detail="I parametri della richiesta non corrispondono alla versione visualizzata. Aggiorna i dati prima di procedere.")
     if request.expires_at <= now:
         request.status = "expired"
         await record_audit_event(
@@ -264,6 +282,7 @@ async def approve_purchase_request(
             "amount_eur": str(request.amount_eur),
             "currency": request.currency,
             "expires_at": request.expires_at.isoformat(),
+            "request_hash": request.request_hash,
             "note": "Approval record only; no order or payment was executed.",
         },
         correlation_id=request.idempotency_key,

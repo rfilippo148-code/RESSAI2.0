@@ -469,3 +469,54 @@ def test_bot_enable_request_rejects_extra_fields():
     assert BotEnabledUpdate(enabled=True).enabled is True
     with pytest.raises(ValidationError):
         BotEnabledUpdate(enabled=True, run_real_actions=True)
+
+
+def test_purchase_request_hash_is_canonical_and_covers_all_approval_parameters():
+    from datetime import datetime, timezone, timedelta
+    from decimal import Decimal
+    from app.purchase_integrity import build_purchase_request_hash
+
+    expires = datetime.now(timezone.utc) + timedelta(hours=24)
+    base = dict(
+        description="Prodotto test", vendor="Venditore A", product_reference="SKU-1",
+        quantity=1, amount_eur=Decimal("10.00"), currency="EUR", expires_at=expires,
+    )
+    original = build_purchase_request_hash(**base)
+    assert original == build_purchase_request_hash(**base)
+    changed = {**base, "amount_eur": Decimal("10.01")}
+    assert original != build_purchase_request_hash(**changed)
+    changed = {**base, "vendor": "Venditore B"}
+    assert original != build_purchase_request_hash(**changed)
+    changed = {**base, "quantity": 2}
+    assert original != build_purchase_request_hash(**changed)
+
+
+def test_purchase_approval_hash_rejects_missing_or_mismatched_hash():
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from app.purchase_integrity import build_purchase_request_hash, verify_purchase_request_hash
+
+    expires = datetime.now(timezone.utc)
+    request = SimpleNamespace(
+        description="Prodotto test", vendor="Venditore", product_reference="SKU-1",
+        quantity=1, amount_eur=Decimal("10.00"), currency="EUR",
+        expires_at=expires,
+    )
+    request.request_hash = build_purchase_request_hash(
+        description=request.description, vendor=request.vendor,
+        product_reference=request.product_reference, quantity=request.quantity,
+        amount_eur=request.amount_eur, currency=request.currency, expires_at=expires,
+    )
+    assert verify_purchase_request_hash(request, request.request_hash)
+    assert not verify_purchase_request_hash(request, None)
+    assert not verify_purchase_request_hash(request, "0" * 64)
+
+
+def test_production_purchase_approval_fails_closed_without_mfa():
+    from app.purchase_integrity import ensure_mfa_verified, MFARequired
+
+    ensure_mfa_verified(app_env="development", mfa_verified=False)
+    with pytest.raises(MFARequired):
+        ensure_mfa_verified(app_env="production", mfa_verified=False)
+    ensure_mfa_verified(app_env="production", mfa_verified=True)

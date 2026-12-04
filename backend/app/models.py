@@ -108,6 +108,7 @@ class PurchaseApproval(Base):
     amount_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="EUR")
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    request_hash: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
     requested_by: Mapped[str] = mapped_column(String(100), nullable=False)
     approved_by: Mapped[str | None] = mapped_column(String(36))
