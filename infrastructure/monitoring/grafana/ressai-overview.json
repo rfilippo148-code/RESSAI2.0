@@ -192,6 +192,33 @@
       ],
       "title": "Log applicativi",
       "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 8,
+      "targets": [
+        {
+          "expr": "ressai_ai_cost_eur_total",
+          "refId": "A"
+        }
+      ],
+      "title": "Costo AI registrato (processo)",
+      "type": "stat"
     }
   ],
   "refresh": "30s",

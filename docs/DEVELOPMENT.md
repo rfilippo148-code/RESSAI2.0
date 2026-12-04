@@ -7,7 +7,7 @@ Requisiti: Python 3.12+, Docker Compose e Flutter stable.
 1. Copiare `.env.example` in `.env`. Impostare `APP_SECRET_KEY` con un valore casuale di almeno 32 caratteri, sostituire le password locali di PostgreSQL e Redis e generare `LITELLM_MASTER_KEY` e `LITELLM_SALT_KEY` casuali. Il salt LiteLLM deve essere conservato stabilmente e non cambiato dopo aver salvato credenziali provider. I valori di esempio sono esclusivamente per test locali.
 2. Avviare database, Redis, API e gateway LiteLLM:
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.app.yml --profile application up -d db redis api litellm
+   docker compose -f docker-compose.yml -f docker-compose.app.yml -f docker-compose.monitoring.yml --profile application --profile monitoring up -d db redis api litellm prometheus grafana loki alloy postgres-exporter-ressai postgres-exporter-litellm redis-exporter node-exporter
    ```
    LiteLLM usa un database PostgreSQL separato chiamato `litellm`; lo script di inizializzazione lo crea quando il volume PostgreSQL è nuovo. Se il volume esiste già, creare una volta il database `litellm` manualmente prima di avviare il gateway.
 3. Applicare le migrazioni:
@@ -42,7 +42,7 @@ ruff check --select F app tests
 
 I dieci worker e le code indipendenti sono predisposti, ma i task sono ancora scaffolding di simulazione: non eseguono flussi aziendali reali. L'API ha un primo login email/password, consultazione protetta di bot e budget, endpoint di capitale commerciale, richieste di approvazione acquisto circoscritte, con scadenza, idempotenza, audit e blocco se il capitale libero non basta. Il ledger considera soltanto movimenti aziendali verificati; il collegamento bancario in sola lettura e l'importazione documentale devono ancora essere integrati. L'approvazione registra il consenso ma non invia ordini né pagamenti.
 
-Non sono ancora implementati MFA/passkey tramite provider specializzato, orchestrazione completa dei bot, fallback automatici tra provider LiteLLM configurati, connettori marketplace/banca/email/spedizioni/pagamenti, stack Grafana/Prometheus/Loki, Infisical, backup cloud automatizzati, deploy UE e collaudo di ripristino. Rate limiting login, revoca sessioni e WebSocket autenticato sono invece già presenti. Non esporre l'API pubblicamente e non usare dati reali finché hardening, integrazioni, verifiche legali e test end-to-end non saranno completati.
+Non sono ancora implementati MFA/passkey tramite provider specializzato, orchestrazione completa dei bot, fallback automatici tra provider LiteLLM configurati, connettori marketplace/banca/email/spedizioni/pagamenti, Infisical, backup cloud automatizzati, deploy UE e collaudo di ripristino. Lo stack Grafana/Prometheus/Loki e le metriche operative sono ora presenti come overlay di sviluppo. Rate limiting login, revoca sessioni e WebSocket autenticato sono invece già presenti. Non esporre l'API pubblicamente e non usare dati reali finché hardening, integrazioni, verifiche legali e test end-to-end non saranno completati.
 
 Il file `docker-compose.app.yml` è una configurazione di sviluppo e non un deployment di produzione: in produzione servono secret manager, TLS, policy di rete, backup esterni cifrati, monitoraggio, gestione degli accessi e verifica della residenza UE per ogni fornitore e subfornitore.
 

@@ -20,6 +20,8 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infrastructure/monitoring/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - ./infrastructure/monitoring/grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro
+      - ./infrastructure/monitoring/grafana/ressai-overview.json:/var/lib/grafana/dashboards/ressai-overview.json:ro
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [prometheus, loki]
     restart: unless-stopped

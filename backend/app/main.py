@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from time import perf_counter
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from redis.asyncio import Redis
@@ -13,6 +14,7 @@ from app.api import router
 from app.finance import load_capital_position
 from app.models import Budget, BudgetUsage, BudgetReservation, Bot
 from app.queues import ALL_BOT_QUEUES
+from app.ai_manager import AI_CALLS_TOTAL, AI_COST_EUR_TOTAL  # noqa: F401
 from app import models  # noqa: F401
 
 HTTP_REQUESTS = Counter("ressai_http_requests", "HTTP requests served", ["method", "route", "status"])
@@ -56,7 +58,10 @@ async def readiness():
         await redis.ping()
         return {"status": "ok", "database": "connected", "redis": "connected"}
     except Exception:
-        return {"status": "degraded", "database_or_redis": "unavailable"}
+        return JSONResponse(
+            status_code=503,
+            content={"status": "degraded", "database_or_redis": "unavailable"},
+        )
     finally:
         await redis.aclose()
 

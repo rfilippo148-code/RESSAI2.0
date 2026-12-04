@@ -1,6 +1,6 @@
 # Osservabilità RESSAI
 
-Lo stack scelto Grafana/Prometheus/Loki è fornito dal profilo monitoring. Prometheus raccoglie metriche API, code Celery, consumi AI, budget, capitale, bot, PostgreSQL, Redis e host. Grafana fornisce dashboard; Loki conserva log per 30 giorni. Le porte amministrative sono vincolate a loopback. In produzione bloccare `/metrics` dal reverse proxy pubblico, mantenere Grafana/Prometheus/Loki nella rete privata e collocare host e volumi in UE.
+Lo stack scelto Grafana/Prometheus/Loki è fornito dal profilo monitoring. Prometheus raccoglie metriche API, code Celery, consumi AI, budget, capitale, bot, PostgreSQL, Redis e host. Grafana fornisce una dashboard iniziale; Loki conserva log per 30 giorni. Le porte amministrative sono vincolate a loopback. In produzione bloccare `/metrics` dal reverse proxy pubblico, mantenere Grafana/Prometheus/Loki nella rete privata e collocare host e volumi in UE.
 
 ## Metriche API
 

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 import httpx
+from prometheus_client import Counter
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.budget import (
     BudgetReservationAlreadyExists,
@@ -131,6 +132,17 @@ async def _audit_uncertain_ai_call(
         )
         await session.commit()
 
+AI_CALLS_TOTAL = Counter(
+    "ressai_ai_calls",
+    "AI calls through the LiteLLM gateway",
+    ["bot_code", "provider", "model_alias", "outcome"],
+)
+AI_COST_EUR_TOTAL = Counter(
+    "ressai_ai_cost_eur",
+    "Actual AI cost recorded in EUR",
+    ["bot_code", "provider"],
+)
+
 class AIManager:
     async def complete(
         self,
@@ -207,6 +219,7 @@ class AIManager:
             except httpx.HTTPError as exc:
                 # The gateway may have forwarded the request before the connection failed.
                 # Keep the reservation until a reconciliation process determines the charge.
+                AI_CALLS_TOTAL.labels(bot_code, profile.provider, profile.alias, "uncertain").inc()
                 await _audit_uncertain_ai_call(
                     bot_code=bot_code, idempotency_key=idempotency_key, profile=profile,
                     reason="network_error",
@@ -229,8 +242,10 @@ class AIManager:
                     correlation_id=idempotency_key,
                 )
                 await session.commit()
+            AI_CALLS_TOTAL.labels(bot_code, profile.provider, profile.alias, "rejected").inc()
             raise AIProviderError(f"LiteLLM ha rifiutato la richiesta ({response.status_code}).")
         if response.status_code < 200 or response.status_code >= 300:
+            AI_CALLS_TOTAL.labels(bot_code, profile.provider, profile.alias, "uncertain").inc()
             await _audit_uncertain_ai_call(
                 bot_code=bot_code, idempotency_key=idempotency_key, profile=profile,
                 reason=f"http_{response.status_code}",
@@ -248,6 +263,7 @@ class AIManager:
             choices = result["choices"]
             content = choices[0]["message"]["content"]
         except (ValueError, KeyError, TypeError, IndexError) as exc:
+            AI_CALLS_TOTAL.labels(bot_code, profile.provider, profile.alias, "uncertain").inc()
             await _audit_uncertain_ai_call(
                 bot_code=bot_code, idempotency_key=idempotency_key, profile=profile,
                 reason="invalid_response_or_missing_usage",
@@ -288,6 +304,9 @@ class AIManager:
             )
             await session.commit()
 
+        outcome = "overrun" if settled.status == "overrun" else "success"
+        AI_CALLS_TOTAL.labels(bot_code, profile.provider, profile.alias, outcome).inc()
+        AI_COST_EUR_TOTAL.labels(bot_code, profile.provider).inc(float(actual_cost))
         return AICompletion(
             content=content,
             model_alias=profile.alias,
