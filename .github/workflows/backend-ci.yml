@@ -55,6 +55,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp .env.example .env
       - run: mkdir -p .secrets && printf 'ci-only-alertmanager-token' > .secrets/alertmanager_webhook_token
-      - run: docker run --rm -v "$PWD/infrastructure/monitoring:/etc/prometheus:ro" prom/prometheus:v3.13.6 promtool check rules /etc/prometheus/alerts.yml
-      - run: docker run --rm -v "$PWD/infrastructure/monitoring:/etc/alertmanager:ro" prom/alertmanager:v0.28.1 amtool check-config /etc/alertmanager/alertmanager.yml
+      - run: docker run --rm --entrypoint promtool -v "$PWD/infrastructure/monitoring:/etc/prometheus:ro" prom/prometheus:v3.13.6 check rules /etc/prometheus/alerts.yml
+      - run: docker run --rm --entrypoint amtool -v "$PWD/infrastructure/monitoring:/etc/alertmanager:ro" prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
       - run: docker compose -f docker-compose.yml -f docker-compose.app.yml -f docker-compose.monitoring.yml --profile application --profile monitoring config --quiet
