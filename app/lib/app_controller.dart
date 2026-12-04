@@ -10,6 +10,7 @@ class RessaiController extends ChangeNotifier {
   Map<String, dynamic>? user;
   List<dynamic> bots = [];
   List<dynamic> budgets = [];
+  List<dynamic> purchaseRequests = [];
   Map<String, dynamic> capital = {};
   bool isLoading = true;
   bool isRefreshing = false;
@@ -90,15 +91,37 @@ class RessaiController extends ChangeNotifier {
         api.getBots(),
         api.getBudgets(),
         api.getCapital(),
+        api.getPurchaseRequests(),
       ]);
       bots = results[0] as List<dynamic>;
       budgets = results[1] as List<dynamic>;
       capital = results[2] as Map<String, dynamic>;
+      purchaseRequests = results[3] as List<dynamic>;
       error = null;
     } catch (exception) {
       error = _friendlyError(exception);
     } finally {
       isRefreshing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> approvePurchase(String requestId) async {
+    try {
+      await _api?.approvePurchaseRequest(requestId);
+      await refreshDashboard();
+    } catch (exception) {
+      error = _friendlyError(exception);
+      notifyListeners();
+    }
+  }
+
+  Future<void> rejectPurchase(String requestId) async {
+    try {
+      await _api?.rejectPurchaseRequest(requestId);
+      await refreshDashboard();
+    } catch (exception) {
+      error = _friendlyError(exception);
       notifyListeners();
     }
   }
@@ -115,6 +138,7 @@ class RessaiController extends ChangeNotifier {
     user = null;
     bots = [];
     budgets = [];
+    purchaseRequests = [];
     capital = {};
     error = null;
     notifyListeners();

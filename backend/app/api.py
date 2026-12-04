@@ -471,3 +471,14 @@ async def logout(
         details={"new_token_version": user.token_version},
     )
     await session.commit()
+
+
+@router.get("/purchase-requests", response_model=list[PurchaseRequestRead], tags=["purchases"])
+async def list_purchase_requests(
+    _: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rows = await session.scalars(
+        select(PurchaseApproval).order_by(PurchaseApproval.created_at.desc()).limit(100)
+    )
+    return list(rows)

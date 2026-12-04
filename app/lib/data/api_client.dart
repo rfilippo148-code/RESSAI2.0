@@ -45,6 +45,23 @@ class ApiClient {
   Future<List<dynamic>> getBots() => _getList('/bots');
   Future<List<dynamic>> getBudgets() => _getList('/budgets');
   Future<Map<String, dynamic>> getCapital() => _getMap('/finance/capital');
+  Future<List<dynamic>> getPurchaseRequests() => _getList('/purchase-requests');
+
+  Future<void> approvePurchaseRequest(String requestId) async {
+    final response = await _client.post(
+      _uri('/purchase-requests/$requestId/approve'),
+      headers: await _authHeaders(),
+    );
+    _decode(response);
+  }
+
+  Future<void> rejectPurchaseRequest(String requestId) async {
+    final response = await _client.post(
+      _uri('/purchase-requests/$requestId/reject'),
+      headers: await _authHeaders(),
+    );
+    _decode(response);
+  }
 
   Future<void> logout() async {
     final token = await storage.read(key: 'ressai_access_token');

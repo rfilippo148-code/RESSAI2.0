@@ -110,6 +110,27 @@ class DashboardScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 24),
+                  const Text('Acquisti da approvare',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  if (controller.purchaseRequests.where((item) =>
+                      item is Map && item['status'] == 'pending').isEmpty)
+                    const GlassCard(
+                      child: Row(children: [
+                        Icon(Icons.check_circle_outline, color: Color(0xFF3B806D)),
+                        SizedBox(width: 10),
+                        Expanded(child: Text('Non ci sono richieste in attesa.')),
+                      ]),
+                    )
+                  else
+                    for (final request in controller.purchaseRequests.where((item) =>
+                        item is Map && item['status'] == 'pending'))
+                      _PurchaseCard(
+                        request: request as Map,
+                        onApprove: () => _confirmPurchase(context, request as Map, true),
+                        onReject: () => _confirmPurchase(context, request as Map, false),
+                      ),
+                  const SizedBox(height: 24),
                   Row(
                     children: [
                       const Expanded(child: Text('I tuoi bot',
@@ -193,4 +214,80 @@ class _BotRow extends StatelessWidget {
       ),
     );
   }
+}
+
+
+Future<void> _confirmPurchase(BuildContext context, Map request, bool approve) async {
+  final amount = request['amount_eur']?.toString() ?? '—';
+  final vendor = request['vendor']?.toString() ?? 'Venditore';
+  final product = request['product_reference']?.toString() ?? 'Prodotto';
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(approve ? 'Confermi l’approvazione?' : 'Rifiuti la richiesta?'),
+      content: Text(
+        approve
+            ? 'Stai autorizzando la richiesta per $product da $vendor, per $amount €. Il capitale verrà riservato. Nessun ordine o pagamento sarà eseguito.'
+            : 'La richiesta per $product da $vendor verrà rifiutata. Non verrà effettuato alcun ordine o pagamento.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(approve ? 'Conferma approvazione' : 'Conferma rifiuto'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    final id = request['id']?.toString();
+    if (id != null && context.mounted) {
+      if (approve) {
+        await context.findAncestorStateOfType<State<DashboardScreen>>();
+      }
+    }
+  }
+}
+
+class _PurchaseCard extends StatelessWidget {
+  const _PurchaseCard({
+    required this.request,
+    required this.onApprove,
+    required this.onReject,
+  });
+  final Map request;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(request['product_reference']?.toString() ?? 'Prodotto',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 5),
+              Text(request['vendor']?.toString() ?? 'Venditore non indicato',
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+              const SizedBox(height: 8),
+              Text('${request['amount_eur']?.toString() ?? '—'} €',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonal(onPressed: onReject, child: const Text('Rifiuta')),
+                  FilledButton(onPressed: onApprove, child: const Text('Approva')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
 }
