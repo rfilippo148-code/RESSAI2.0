@@ -1,0 +1,35 @@
+from functools import lru_cache
+from typing import Literal
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    app_env: Literal["development", "test", "staging", "production"] = "development"
+    app_debug: bool = False
+    app_secret_key: SecretStr = SecretStr("")
+    database_url: str = "postgresql+asyncpg://ressai:local_only_change_me@localhost:5432/ressai"
+    redis_url: str = "redis://:local_only_change_me@localhost:6379/0"
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    ai_monthly_budget_eur: float = Field(default=30, ge=0)
+    infra_monthly_budget_eur: float = Field(default=20, ge=0)
+    commercial_initial_capital_eur: float = Field(default=500, ge=0)
+    simulation_days: int = Field(default=14, ge=14)
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    @field_validator("app_secret_key")
+    @classmethod
+    def production_secret(cls, value: SecretStr, info):
+        if info.data.get("app_env") == "production" and len(value.get_secret_value()) < 32:
+            raise ValueError("APP_SECRET_KEY deve avere almeno 32 caratteri in produzione.")
+        return value
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_origins(cls, value):
+        return [x.strip() for x in value.split(",") if x.strip()] if isinstance(value, str) else value
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+settings = get_settings()
