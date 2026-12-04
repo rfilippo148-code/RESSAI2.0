@@ -1,0 +1,66 @@
+groups:
+  - name: ressai-infrastructure
+    interval: 30s
+    rules:
+      - alert: RessaiApiUnavailable
+        expr: up{job="ressai-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API RESSAI non raggiungibile"
+          description: "Prometheus non riesce a raggiungere l'API RESSAI da almeno due minuti."
+
+      - alert: RessaiPostgresExporterUnavailable
+        expr: up{job=~"postgres-ressai|postgres-litellm"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Monitoraggio PostgreSQL non disponibile"
+          description: "Un exporter PostgreSQL non risponde da almeno due minuti."
+
+      - alert: RessaiRedisExporterUnavailable
+        expr: up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Monitoraggio Redis non disponibile"
+          description: "L'exporter Redis non risponde da almeno due minuti."
+
+      - alert: RessaiHostDiskSpaceLow
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Spazio disco inferiore al 10%"
+          description: "Lo spazio libero sul filesystem {{ $labels.mountpoint }} è inferiore al 10%."
+
+      - alert: RessaiCeleryQueueBacklog
+        expr: ressai_celery_queue_messages > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Coda di lavoro RESSAI in arretrato"
+          description: "La coda {{ $labels.queue }} supera 100 messaggi da almeno cinque minuti."
+
+      - alert: RessaiApiHighServerErrorRate
+        expr: sum(rate(ressai_http_requests{status=~"5.."}[5m])) / clamp_min(sum(rate(ressai_http_requests[5m])), 1) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Aumento degli errori HTTP 5xx"
+          description: "Oltre il 5% delle richieste HTTP RESSAI termina con errore server."
+
+      - alert: RessaiApiHighLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(ressai_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latenza API RESSAI elevata"
+          description: "Il 95° percentile della latenza API supera un secondo."
