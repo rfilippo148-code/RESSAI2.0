@@ -5,6 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
+from app.audit import record_audit_event
 from app.models import Bot, Budget, PurchaseApproval, User
 from app.schemas import LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead
 from app.security import create_access_token, decode_access_token, verify_password
@@ -91,6 +92,24 @@ async def create_purchase_request(
         expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
     )
     session.add(request)
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=user.id,
+        action="purchase_request.created",
+        resource_type="purchase_request",
+        resource_id=request.id,
+        outcome="pending",
+        details={
+            "vendor": request.vendor,
+            "product_reference": request.product_reference,
+            "quantity": request.quantity,
+            "amount_eur": str(request.amount_eur),
+            "currency": request.currency,
+            "expires_at": request.expires_at.isoformat(),
+        },
+        correlation_id=payload.idempotency_key,
+    )
     await session.commit()
     await session.refresh(request)
     return request
@@ -116,6 +135,25 @@ async def approve_purchase_request(
     request.status = "approved"
     request.approved_by = owner.id
     request.approved_at = now
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="purchase_request.approved",
+        resource_type="purchase_request",
+        resource_id=request.id,
+        outcome="approved",
+        details={
+            "vendor": request.vendor,
+            "product_reference": request.product_reference,
+            "quantity": request.quantity,
+            "amount_eur": str(request.amount_eur),
+            "currency": request.currency,
+            "expires_at": request.expires_at.isoformat(),
+            "note": "Approval record only; no order or payment was executed.",
+        },
+        correlation_id=request.idempotency_key,
+    )
     await session.commit()
     await session.refresh(request)
     # This records approval only. It never submits an order or triggers a payment.
