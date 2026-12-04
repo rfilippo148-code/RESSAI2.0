@@ -7,6 +7,10 @@ from app.models import AuditEvent
 
 _ADVISORY_LOCK_ID = 731904221
 
+def compute_event_hash(payload: dict[str, Any]) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
 async def record_audit_event(
     session: AsyncSession,
     *,
@@ -37,8 +41,7 @@ async def record_audit_event(
         "correlation_id": correlation_id,
         "previous_hash": previous_hash,
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    event_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    event_hash = compute_event_hash(payload)
     event = AuditEvent(
         **payload,
         event_hash=event_hash,
