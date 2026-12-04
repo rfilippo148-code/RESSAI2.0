@@ -389,7 +389,7 @@ class _BudgetCard extends StatelessWidget {
     final remaining = double.tryParse(budget['remaining_eur']?.toString() ?? '') ?? 0;
     final reserved = double.tryParse(budget['reserved_eur']?.toString() ?? '') ?? 0;
     final spent = double.tryParse(budget['spent_eur']?.toString() ?? '') ?? 0;
-    final ratio = limit <= 0 ? 0.0 : ((spent + reserved) / limit).clamp(0.0, 1.0);
+    final ratio = limit <= 0 ? 0.0 : ((spent + reserved) / limit).clamp(0.0, 1.0).toDouble();
     return GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(budget['category'] == 'ai_monthly' ? 'Intelligenza artificiale' : 'Infrastruttura',
         style: const TextStyle(fontWeight: FontWeight.w700)),
