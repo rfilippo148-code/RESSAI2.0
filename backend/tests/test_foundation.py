@@ -430,6 +430,11 @@ async def test_budget_reservation_blocks_parallel_overspend_and_settles_actual_c
             )
             assert settled.status == "settled"
             assert settled.actual_amount_eur == Decimal("4.25")
+            from app.models import Budget
+            budget_row = await session.scalar(
+                select(Budget).where(Budget.category == "ai_monthly")
+            )
+            assert budget_row.spent_eur == Decimal("4.25")
             with pytest.raises(BudgetLimitExceeded):
                 await reserve_budget(
                     session,
