@@ -460,3 +460,12 @@ async def test_budget_reservation_blocks_parallel_overspend_and_settles_actual_c
             assert released.status == "released"
         finally:
             await session.rollback()
+
+
+def test_bot_enable_request_rejects_extra_fields():
+    from pydantic import ValidationError
+    from app.schemas import BotEnabledUpdate
+
+    assert BotEnabledUpdate(enabled=True).enabled is True
+    with pytest.raises(ValidationError):
+        BotEnabledUpdate(enabled=True, run_real_actions=True)
