@@ -365,6 +365,59 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
+class _SystemAlertCard extends StatelessWidget {
+  const _SystemAlertCard({required this.alert, required this.onAcknowledge});
+  final Map alert;
+  final VoidCallback? onAcknowledge;
+
+  @override
+  Widget build(BuildContext context) {
+    final severity = alert['severity']?.toString() ?? 'warning';
+    final status = alert['status']?.toString() ?? 'unknown';
+    final color = severity == 'critical'
+        ? const Color(0xFFB54747)
+        : severity == 'warning'
+            ? const Color(0xFF9A6B25)
+            : const Color(0xFF526B91);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.notifications_active_outlined, color: color),
+              const SizedBox(width: 8),
+              Expanded(child: Text(
+                alert['alert_name']?.toString() ?? 'Avviso di sistema',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              )),
+              Text(status, style: TextStyle(fontSize: 11, color: color)),
+            ]),
+            const SizedBox(height: 8),
+            Text(alert['summary']?.toString() ?? 'Dettagli non disponibili'),
+            if ((alert['description']?.toString() ?? '').isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(alert['description'].toString(),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            ],
+            if (onAcknowledge != null) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonal(
+                  onPressed: onAcknowledge,
+                  child: const Text('Prendi in carico'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Metric extends StatelessWidget {
   const _Metric({required this.label, required this.value, required this.detail});
   final String label;
