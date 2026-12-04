@@ -46,3 +46,8 @@ Email ordinarie autonome; comunicazioni delicate approvate. Ricevute e fatture s
 
 ## Osservabilità e segreti
 Stack scelto: Grafana + Prometheus + Loki per metriche, log e dashboard; Infisical per segreti, rotazione, revoca e audit. Ogni provider e ogni copia dati deve rispettare la residenza UE.
+
+
+## Documento di progettazione generale
+
+Per la progettazione end-to-end consolidata — inclusi flussi completi dei dieci bot, modello dati, stati, autorizzazioni, integrazioni, costi, sicurezza, backup, test e gate di rilascio — fare riferimento a [MASTER_DESIGN.md](MASTER_DESIGN.md). In caso di differenza, la baseline funzionale approvata in [REQUIREMENTS.md](REQUIREMENTS.md) e le regole inderogabili di sicurezza prevalgono su ogni dettaglio implementativo.
