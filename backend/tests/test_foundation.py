@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import select
 from app.seed import BOT_DEFINITIONS
 from app.security import hash_password, verify_password
 
@@ -195,3 +196,118 @@ def test_login_rate_limit_key_does_not_expose_identity():
     assert key.startswith("ressai:auth:login:")
     assert "owner@example.com" not in key
     assert "127.0.0.1" not in key
+
+
+@pytest.mark.asyncio
+async def test_budget_usage_is_idempotent_and_enforces_hard_monthly_limit():
+    from decimal import Decimal
+    from uuid import uuid4
+    from app.budget import BudgetLimitExceeded, record_budget_usage
+    from app.db import SessionLocal
+    from app.models import Budget
+
+    async with SessionLocal() as session:
+        try:
+            key = str(uuid4())
+            first = await record_budget_usage(
+                session,
+                category="ai_monthly",
+                amount_eur=Decimal("0.25"),
+                provider="test-provider",
+                bot_code="ANALISTA",
+                idempotency_key=key,
+                usage_units=Decimal("100"),
+            )
+            second = await record_budget_usage(
+                session,
+                category="ai_monthly",
+                amount_eur=Decimal("0.25"),
+                provider="test-provider",
+                bot_code="ANALISTA",
+                idempotency_key=key,
+                usage_units=Decimal("100"),
+            )
+            assert first.id == second.id
+
+            budget = await session.scalar(
+                select(Budget).where(Budget.category == "ai_monthly").with_for_update()
+            )
+            original_limit = budget.limit_eur
+            budget.limit_eur = Decimal("0.10")
+            with pytest.raises(BudgetLimitExceeded):
+                await record_budget_usage(
+                    session,
+                    category="ai_monthly",
+                    amount_eur=Decimal("0.11"),
+                    provider="test-provider",
+                    bot_code="ANALISTA",
+                    idempotency_key=str(uuid4()),
+                )
+            budget.limit_eur = original_limit
+        finally:
+            await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_capital_calculation_ignores_personal_and_unverified_movements():
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from uuid import uuid4
+    from app.db import SessionLocal
+    from app.finance import load_capital_position
+    from app.models import (
+        FinancialReserve, FinancialTransaction, PlannedExpense, PurchaseApproval
+    )
+
+    async with SessionLocal() as session:
+        try:
+            reserve = await session.scalar(
+                select(FinancialReserve).where(FinancialReserve.category == "tax")
+            )
+            original_reserve = reserve.amount_eur
+            reserve.amount_eur = Decimal("20.00")
+            session.add_all([
+                FinancialTransaction(
+                    id=str(uuid4()), source_type="manual", direction="income",
+                    amount_eur=Decimal("100.00"), description="Ricavo verificato",
+                    occurred_at=datetime.now(timezone.utc), business_related=True, verified=True,
+                ),
+                FinancialTransaction(
+                    id=str(uuid4()), source_type="manual", direction="income",
+                    amount_eur=Decimal("999.00"), description="Movimento personale",
+                    occurred_at=datetime.now(timezone.utc), business_related=False, verified=True,
+                ),
+                FinancialTransaction(
+                    id=str(uuid4()), source_type="manual", direction="expense",
+                    amount_eur=Decimal("50.00"), description="Costo aziendale",
+                    occurred_at=datetime.now(timezone.utc), business_related=True, verified=True,
+                ),
+                FinancialTransaction(
+                    id=str(uuid4()), source_type="manual", direction="income",
+                    amount_eur=Decimal("500.00"), description="Movimento non verificato",
+                    occurred_at=datetime.now(timezone.utc), business_related=True, verified=False,
+                ),
+                PlannedExpense(
+                    id=str(uuid4()), description="Spesa prevista", amount_eur=Decimal("30.00"),
+                    status="planned",
+                ),
+                PurchaseApproval(
+                    id=str(uuid4()), description="Acquisto approvato",
+                    vendor="Venditore test", product_reference="TEST-001", quantity=1,
+                    amount_eur=Decimal("40.00"), currency="EUR",
+                    idempotency_key=str(uuid4()), status="approved",
+                    requested_by="test-owner", expires_at=datetime.now(timezone.utc),
+                ),
+            ])
+            await session.flush()
+            position = await load_capital_position(session)
+            assert position["verified_income_eur"] == Decimal("100.00")
+            assert position["verified_expenses_eur"] == Decimal("50.00")
+            assert position["verified_liquid_eur"] == Decimal("550.00")
+            assert position["reserves_eur"] == Decimal("20.00")
+            assert position["planned_expenses_eur"] == Decimal("30.00")
+            assert position["approved_purchases_eur"] == Decimal("40.00")
+            assert position["available_eur"] == Decimal("460.00")
+            reserve.amount_eur = original_reserve
+        finally:
+            await session.rollback()
