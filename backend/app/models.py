@@ -37,11 +37,17 @@ class PurchaseApproval(Base):
     __tablename__ = "purchase_approvals"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     description: Mapped[str] = mapped_column(String(500), nullable=False)
+    vendor: Mapped[str] = mapped_column(String(200), nullable=False)
+    product_reference: Mapped[str] = mapped_column(String(200), nullable=False)
+    quantity: Mapped[int] = mapped_column(nullable=False)
     amount_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="EUR")
+    idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
     requested_by: Mapped[str] = mapped_column(String(100), nullable=False)
     approved_by: Mapped[str | None] = mapped_column(String(36))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 class AuditEvent(Base):
