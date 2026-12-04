@@ -22,6 +22,7 @@ from app.notifications import notify_user
 router = APIRouter(prefix="/api/v1")
 bearer = HTTPBearer(auto_error=False)
 CAPITAL_LOCK_ID = 731904222
+ALERTMANAGER_LOCK_ID = 731904223
 
 async def current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -550,6 +551,10 @@ async def receive_alertmanager_alerts(
     if not secret or scheme.lower() != "bearer" or not hmac.compare_digest(supplied, secret):
         raise HTTPException(status_code=401, detail="Webhook non autorizzato.")
 
+    # Serialize webhook batches so concurrent deliveries cannot race on the unique fingerprint.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": ALERTMANAGER_LOCK_ID}
+    )
     owner_id = await session.scalar(select(User.id).where(User.role == "owner").limit(1))
     changed_count = 0
     for incoming in payload.alerts:
