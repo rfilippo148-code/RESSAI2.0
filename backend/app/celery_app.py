@@ -1,4 +1,5 @@
 from celery import Celery
+from kombu import Queue
 from app.core import settings
 from app.queues import ALL_BOT_QUEUES, BOT_QUEUE_BY_CODE
 
@@ -10,7 +11,7 @@ celery_app = Celery(
 
 celery_app.conf.update(
     task_default_queue="ressai.control",
-    task_queues=tuple({"name": queue} for queue in ("ressai.control", *ALL_BOT_QUEUES)),
+    task_queues=tuple(Queue(queue) for queue in ("ressai.control", *ALL_BOT_QUEUES)),
     task_serializer="json",
     accept_content=["json"],
     result_serializer="json",
