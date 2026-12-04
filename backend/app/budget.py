@@ -212,7 +212,9 @@ async def settle_budget_reservation(
             BudgetUsage.period == reservation.period,
         )
     )
-    budget.spent_eur = Decimal(spent or 0) + actual_amount_eur
+    if budget is None:
+        raise BudgetConfigurationError(f"Budget {reservation.category} non configurato.")
+    budget.spent_eur = Decimal(spent or 0)
     await session.flush()
     return reservation
 
