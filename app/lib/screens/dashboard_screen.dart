@@ -126,16 +126,16 @@ class DashboardScreen extends StatelessWidget {
                     for (final request in controller.purchaseRequests.where((item) =>
                         item is Map && item['status'] == 'pending'))
                       _PurchaseCard(
-                        request: request as Map,
+                        request: request,
                         onApprove: () => _confirmPurchase(
                           context,
-                          request as Map,
+                          request,
                           true,
-                          () => controller.approvePurchase((request as Map)['id'].toString()),
+                          () => controller.approvePurchase(request['id'].toString()),
                         ),
                         onReject: () => _confirmPurchase(
                           context,
-                          request as Map,
+                          request,
                           false,
                           () => controller.rejectPurchase((request as Map)['id'].toString()),
                         ),
