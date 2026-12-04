@@ -359,213 +359,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
     );
-    if (confirmed == true && mounted) {
-      final id = request['id']?.toString();
-      if (id == null) return;
-      if (approve) {
-        final approvalHash = request['request_hash']?.toString();
-        if (approvalHash == null || !RegExp(r'^[a-fA-F0-9]{64}
-      } else {
-        await controller.rejectPurchase(id);
+    if (confirmed != true || !mounted) return;
+    final id = request['id']?.toString();
+    if (id == null) return;
+    if (approve) {
+      final approvalHash = request['request_hash']?.toString();
+      if (approvalHash == null || !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(approvalHash)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Richiesta senza impronta valida. Aggiorna i dati prima di approvare.')),
+        );
+        await controller.refreshDashboard();
+        return;
       }
+      await controller.approvePurchase(id, approvalHash);
+    } else {
+      await controller.rejectPurchase(id);
     }
   }
 }
-
-class _SystemAlertCard extends StatelessWidget {
-  const _SystemAlertCard({required this.alert, required this.onAcknowledge});
-  final Map alert;
-  final VoidCallback? onAcknowledge;
-
-  @override
-  Widget build(BuildContext context) {
-    final severity = alert['severity']?.toString() ?? 'warning';
-    final status = alert['status']?.toString() ?? 'unknown';
-    final color = severity == 'critical'
-        ? const Color(0xFFB54747)
-        : severity == 'warning'
-            ? const Color(0xFF9A6B25)
-            : const Color(0xFF526B91);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GlassCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(Icons.notifications_active_outlined, color: color),
-              const SizedBox(width: 8),
-              Expanded(child: Text(
-                alert['alert_name']?.toString() ?? 'Avviso di sistema',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              )),
-              Text(status, style: TextStyle(fontSize: 11, color: color)),
-            ]),
-            const SizedBox(height: 8),
-            Text(alert['summary']?.toString() ?? 'Dettagli non disponibili'),
-            if ((alert['description']?.toString() ?? '').isNotEmpty) ...[
-              const SizedBox(height: 5),
-              Text(alert['description'].toString(),
-                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-            ],
-            if (onAcknowledge != null) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.tonal(
-                  onPressed: onAcknowledge,
-                  child: const Text('Prendi in carico'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, required this.detail});
-  final String label;
-  final String value;
-  final String detail;
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-    const SizedBox(height: 9),
-    Text(value, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 5),
-    Text(detail, style: const TextStyle(fontSize: 10, color: Color(0xFF8793A4))),
-  ]);
-}
-
-class _SmallMetric extends StatelessWidget {
-  const _SmallMetric({required this.label, required this.value});
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-    Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-  ]);
-}
-
-class _BudgetCard extends StatelessWidget {
-  const _BudgetCard({required this.budget, required this.money});
-  final dynamic budget;
-  final String Function(dynamic) money;
-  @override
-  Widget build(BuildContext context) {
-    final limit = double.tryParse(budget['limit_eur']?.toString() ?? '') ?? 0;
-    final remaining = double.tryParse(budget['remaining_eur']?.toString() ?? '') ?? 0;
-    final reserved = double.tryParse(budget['reserved_eur']?.toString() ?? '') ?? 0;
-    final spent = double.tryParse(budget['spent_eur']?.toString() ?? '') ?? 0;
-    final ratio = limit <= 0 ? 0.0 : ((spent + reserved) / limit).clamp(0.0, 1.0).toDouble();
-    return GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(budget['category'] == 'ai_monthly' ? 'Intelligenza artificiale' : 'Infrastruttura',
-        style: const TextStyle(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 10),
-      Text(money(remaining), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-      Text('Disponibile su ${money(limit)}',
-        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-      const SizedBox(height: 10),
-      ClipRRect(borderRadius: BorderRadius.circular(8),
-        child: LinearProgressIndicator(value: ratio, minHeight: 7, backgroundColor: Colors.white)),
-      const SizedBox(height: 8),
-      Text('Speso ${money(spent)} · Prenotato ${money(reserved)}',
-        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-    ]));
-  }
-}
-
-class _BotRow extends StatelessWidget {
-  const _BotRow({required this.bot, this.showDescription = false, this.onToggle});
-  final dynamic bot;
-  final bool showDescription;
-  final ValueChanged<bool>? onToggle;
-  @override
-  Widget build(BuildContext context) {
-    final enabled = bot is Map && bot['enabled'] == true;
-    final name = bot is Map ? (bot['name']?.toString() ?? 'Bot') : 'Bot';
-    final status = bot is Map ? (bot['status']?.toString() ?? 'inactive') : 'inactive';
-    final description = bot is Map ? bot['description']?.toString() : null;
-    return ListTile(
-      leading: const Icon(Icons.smart_toy_outlined, color: Color(0xFF526B91)),
-      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(showDescription && description != null ? '$status · $description' : status,
-        maxLines: showDescription ? 4 : 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11)),
-      trailing: onToggle != null
-          ? Switch(value: enabled, onChanged: onToggle)
-          : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: enabled ? const Color(0xFFE5F3EC) : const Color(0xFFEEF1F5),
-                borderRadius: BorderRadius.circular(20)),
-              child: Text(enabled ? 'Attivo' : 'Inattivo',
-                style: TextStyle(fontSize: 11,
-                  color: enabled ? const Color(0xFF35745B) : const Color(0xFF64748B))),
-            ),
-    );
-  }
-}
-
-class _PurchaseCard extends StatelessWidget {
-  const _PurchaseCard({required this.request, required this.onApprove, required this.onReject});
-  final Map request;
-  final VoidCallback? onApprove;
-  final VoidCallback? onReject;
-  @override
-  Widget build(BuildContext context) {
-    final pending = request['status'] == 'pending';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(request['product_reference']?.toString() ?? 'Prodotto',
-            style: const TextStyle(fontWeight: FontWeight.w700))),
-          Text(request['status']?.toString() ?? '—',
-            style: TextStyle(fontSize: 11, color: pending ? const Color(0xFF9A6B25) : const Color(0xFF64748B))),
-        ]),
-        const SizedBox(height: 5),
-        Text(request['vendor']?.toString() ?? 'Venditore non indicato',
-          style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
-        const SizedBox(height: 5),
-        Text('Quantità: ${request['quantity']?.toString() ?? '—'}',
-          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-        const SizedBox(height: 8),
-        Text('${request['amount_eur']?.toString() ?? '—'} €',
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        if (pending) ...[
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.tonal(onPressed: onReject, child: const Text('Rifiuta')),
-            FilledButton(onPressed: onApprove, child: const Text('Approva')),
-          ]),
-          const SizedBox(height: 6),
-          const Text('L’approvazione riserva il capitale ma non invia ordini né pagamenti.',
-            style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-        ],
-      ])),
-    );
-  }
-}
-).hasMatch(approvalHash)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Richiesta senza impronta valida. Aggiorna i dati prima di approvare.')),
-          );
-          await controller.refreshDashboard();
-          return;
-        }
-        await controller.approvePurchase(id, approvalHash);
-      } else {
-        await controller.rejectPurchase(id);
-      }
-    }
-  }
-}
-
 class _SystemAlertCard extends StatelessWidget {
   const _SystemAlertCard({required this.alert, required this.onAcknowledge});
   final Map alert;
