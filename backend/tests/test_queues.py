@@ -1,0 +1,21 @@
+import pytest
+from app.queues import ALL_BOT_QUEUES, BOT_QUEUE_BY_CODE
+from app.tasks import _simulation_only
+
+def test_each_bot_has_an_independent_queue():
+    assert len(BOT_QUEUE_BY_CODE) == 10
+    assert len(ALL_BOT_QUEUES) == 10
+    assert len(set(ALL_BOT_QUEUES)) == 10
+
+def test_simulation_task_has_no_external_side_effects():
+    result = _simulation_only("CERCATORE", "test-correlation")
+    assert result["status"] == "simulation_scaffold_only"
+    assert result["bot_code"] == "CERCATORE"
+
+def test_unknown_bot_is_rejected():
+    with pytest.raises(ValueError):
+        _simulation_only("UNKNOWN", "test-correlation")
+
+def test_empty_correlation_id_is_rejected():
+    with pytest.raises(ValueError):
+        _simulation_only("CERCATORE", "")
