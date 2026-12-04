@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -37,8 +38,6 @@ class PurchaseRequestRead(BaseModel):
     expires_at: datetime
     created_at: datetime
 
-
-from typing import Literal
 
 class FinanceTransactionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
