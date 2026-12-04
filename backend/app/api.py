@@ -512,6 +512,10 @@ async def cancel_approved_purchase_request(
     owner: User = Depends(owner_user),
     session: AsyncSession = Depends(get_db),
 ):
+    try:
+        ensure_mfa_verified(app_env=settings.app_env, mfa_verified=False)
+    except MFARequired as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     # The current system records authorization only; it never creates an external order.
     await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     request = await session.scalar(
