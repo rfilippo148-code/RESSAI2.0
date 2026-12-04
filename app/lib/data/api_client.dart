@@ -48,6 +48,18 @@ class ApiClient {
   Future<List<dynamic>> getPurchaseRequests() => _getList('/purchase-requests');
   Future<List<dynamic>> getSystemAlerts() => _getList('/system/alerts');
 
+  Future<void> setBotEnabled(String botCode, bool enabled) async {
+    final response = await _client.put(
+      _uri('/bots/$botCode/enabled'),
+      headers: {
+        ...await _authHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'enabled': enabled}),
+    );
+    _decode(response);
+  }
+
   Future<void> acknowledgeSystemAlert(String alertId) async {
     final response = await _client.post(
       _uri('/system/alerts/$alertId/acknowledge'),
