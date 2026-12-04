@@ -60,3 +60,38 @@ def test_purchase_request_rejects_missing_vendor_and_extra_fields():
             idempotency_key="unique-request-key-789",
             automatic_payment=True,
         )
+
+
+def test_capital_available_subtracts_all_commitments_and_reserves():
+    from decimal import Decimal
+    from app.finance import CapitalPosition
+
+    position = CapitalPosition(
+        verified_liquid_eur=Decimal("500.00"),
+        reserves_eur=Decimal("80.00"),
+        planned_expenses_eur=Decimal("25.00"),
+        approved_purchases_eur=Decimal("100.00"),
+    )
+    assert position.available_eur == Decimal("295.00")
+    assert position.can_fund(Decimal("295.00"))
+    assert not position.can_fund(Decimal("295.01"))
+
+def test_capital_position_can_be_negative_and_blocks_spending():
+    from decimal import Decimal
+    from app.finance import CapitalPosition
+
+    position = CapitalPosition(
+        verified_liquid_eur=Decimal("100.00"),
+        reserves_eur=Decimal("80.00"),
+        planned_expenses_eur=Decimal("30.00"),
+        approved_purchases_eur=Decimal("10.00"),
+    )
+    assert position.available_eur == Decimal("-20.00")
+    assert not position.can_fund(Decimal("1.00"))
+
+def test_ai_budget_never_has_negative_remaining_amount():
+    from decimal import Decimal
+    from app.finance import remaining_budget
+
+    assert remaining_budget(Decimal("30.00"), Decimal("12.50")) == Decimal("17.50")
+    assert remaining_budget(Decimal("30.00"), Decimal("35.00")) == Decimal("0")

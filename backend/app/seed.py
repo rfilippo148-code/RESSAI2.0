@@ -4,16 +4,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Bot, Budget
 
 BOT_DEFINITIONS = [
-    ("VENDITE", "Vendite", "Gestione assistita vendite e ordini."),
-    ("MAGAZZINO", "Magazzino", "Inventario, disponibilità e spedizioni."),
-    ("CONTABILITA", "Contabilità", "Entrate, uscite, riserve e report."),
-    ("GESTORE_ACQUISTI", "Gestore Acquisti", "Richieste e budget; ogni acquisto richiede approvazione umana."),
-    ("CERCATORE", "Cercatore", "Ricerca prodotti con priorità Italia ed Europa; inizialmente singoli prodotti."),
-    ("CONTROLLORE", "Controllore", "Verifica venditori, frodi, provenienza e rischi."),
-    ("ANALISTA", "Analista", "Prezzi, margini, costi e convenienza."),
-    ("FOTOGRAFO", "Fotografo", "Foto, schede prodotto e bozze di annunci."),
-    ("SEGRETERIA", "Segreteria", "Bozze email, ricevute, tracking, quarantena e idempotenza."),
-    ("CONTROLLO_SISTEMA", "Controllo Sistema", "Monitoraggio, anomalie, backup e ripristino."),
+    ("VENDITE", "Vendite", "Vinted, eBay e Subito; annunci multipiattaforma, sincronizzazione disponibilità, ordini e tracking dove consentito, offerte adattive entro soglie, preparazione pacchi a cura dell'utente e resi/rimborsi con approvazione finale."),
+    ("MAGAZZINO", "Magazzino", "Inventario e disponibilità; inizialmente senza ubicazioni fisiche, ricezione automatica con conferma dell'utente e segnalazione problemi con un pulsante; sincronizzazione con Vendite."),
+    ("CONTABILITA", "Contabilità", "Fonti bancarie in sola lettura e documenti; ignora movimenti personali, calcola ricavi, costi, utile, liquidità, capitale investito e capitale libero al netto di riserve, spese previste e acquisti approvati; dashboard live e report mensile."),
+    ("GESTORE_ACQUISTI", "Gestore Acquisti", "Confronto interattivo delle opportunità; aggiorna il budget dal capitale libero comunicato dalla Contabilità; ogni singolo acquisto richiede approvazione umana e nessun ordine o pagamento è automatico."),
+    ("CERCATORE", "Cercatore", "Ricerca prodotti singoli con priorità Italia ed Europa; lotti e stock solo in fase successiva; opportunità premium solo con capitale libero confermato dalla Contabilità."),
+    ("CONTROLLORE", "Controllore", "Verifica venditori, autenticità, frodi, annunci, pagamenti, protezione acquirente, tracking, coperture, resi e regole piattaforma; rischio basso prosegue, medio approfondisce, alto blocca, dati non verificabili sospesi."),
+    ("ANALISTA", "Analista", "Costi completi, prezzi da vendite concluse e storico, domanda e concorrenza; scenari prudente/realistico/ottimistico, margini, utile netto, rendimento, rotazione e rischio; blocco acquisti in perdita e nessuna autorizzazione autonoma."),
+    ("FOTOGRAFO", "Fotografo", "Isola il soggetto e crea ambientazioni contestuali realistiche; preserva colori, forme, marchi e condizioni, senza falsificare difetti o stato del prodotto."),
+    ("SEGRETERIA", "Segreteria", "Bozze e comunicazioni, ricevute e tracking; coda idempotente, registro append-only, antivirus e sandbox allegati, verifica link e mittenti, quarantena e approvazioni per messaggi delicati."),
+    ("CONTROLLO_SISTEMA", "Controllo Sistema", "Monitoraggio H24, diagnosi e recupero verificati, pausa/isolamento sicuro, backup e restore, sicurezza/IDS, coerenza tra approvazioni, ordini, magazzino e contabilità, test aggiornamenti e rollback, audit e notifiche critiche."),
 ]
 
 async def seed_initial_configuration(session: AsyncSession) -> None:
