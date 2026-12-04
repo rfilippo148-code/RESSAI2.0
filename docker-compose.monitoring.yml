@@ -107,4 +107,4 @@ volumes:
 
 secrets:
   alertmanager_webhook_token:
-    file: ./.secrets/alertmanager_webhook_token
+    file: ${ALERTMANAGER_WEBHOOK_SECRET_FILE:-./.secrets/alertmanager_webhook_token}
