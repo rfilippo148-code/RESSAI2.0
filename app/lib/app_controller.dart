@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/api_client.dart';
@@ -29,7 +30,7 @@ class RessaiController extends ChangeNotifier {
         _api = ApiClient(baseUrl: url, storage: _storage);
         user = await _api!.me();
         await refreshDashboard();
-        _connectEvents(url);
+        await _connectEvents(url);
       }
     } catch (exception) {
       error = _friendlyError(exception);
@@ -72,7 +73,7 @@ class RessaiController extends ChangeNotifier {
       _api = candidate;
       user = profile;
       await refreshDashboard();
-      _connectEvents(normalizedUrl);
+      await _connectEvents(normalizedUrl);
     } catch (exception) {
       candidate?.dispose();
       await _events?.dispose();
@@ -132,8 +133,8 @@ class RessaiController extends ChangeNotifier {
     }
   }
 
-  void _connectEvents(String url) {
-    _events?.dispose();
+  Future<void> _connectEvents(String url) async {
+    await _events?.dispose();
     _events = RessaiEventStream(
       baseUrl: url,
       storage: _storage,
@@ -166,7 +167,7 @@ class RessaiController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _events?.dispose();
+    unawaited(_events?.dispose() ?? Future<void>.value());
     _api?.dispose();
     super.dispose();
   }
