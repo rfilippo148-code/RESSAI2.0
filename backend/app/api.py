@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.audit import record_audit_event
 from app.finance import load_capital_position
-from app.models import Bot, Budget, PurchaseApproval, User
-from app.schemas import LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead
+from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense)
+from app.schemas import (LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate)
 from app.security import create_access_token, decode_access_token, verify_password
 
 router = APIRouter(prefix="/api/v1")
@@ -192,3 +192,179 @@ from app.websocket import stream_user_events
 @router.websocket("/ws")
 async def websocket_events(websocket: WebSocket) -> None:
     await stream_user_events(websocket)
+
+
+@router.get("/finance/transactions", response_model=list[FinanceTransactionRead], tags=["finance"])
+async def list_financial_transactions(
+    _: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rows = await session.scalars(
+        select(FinancialTransaction).order_by(FinancialTransaction.occurred_at.desc()).limit(500)
+    )
+    return list(rows)
+
+
+@router.post("/finance/transactions", response_model=FinanceTransactionRead,
+             status_code=status.HTTP_201_CREATED, tags=["finance"])
+async def import_financial_transaction(
+    payload: FinanceTransactionCreate,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    transaction = FinancialTransaction(
+        id=str(uuid.uuid4()),
+        source_type=payload.source_type,
+        external_reference=payload.external_reference,
+        direction=payload.direction,
+        amount_eur=payload.amount_eur,
+        description=payload.description,
+        occurred_at=payload.occurred_at,
+        business_related=False,
+        verified=False,
+    )
+    session.add(transaction)
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="finance_transaction.imported_unverified",
+        resource_type="financial_transaction",
+        resource_id=transaction.id,
+        outcome="pending_verification",
+        details={
+            "source_type": transaction.source_type,
+            "direction": transaction.direction,
+            "amount_eur": str(transaction.amount_eur),
+            "description": transaction.description,
+        },
+    )
+    await session.commit()
+    await session.refresh(transaction)
+    return transaction
+
+
+@router.post("/finance/transactions/{transaction_id}/verify",
+             response_model=FinanceTransactionRead, tags=["finance"])
+async def verify_financial_transaction(
+    transaction_id: str,
+    payload: FinanceTransactionVerify,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    transaction = await session.scalar(
+        select(FinancialTransaction)
+        .where(FinancialTransaction.id == transaction_id)
+        .with_for_update()
+    )
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Movimento non trovato.")
+    if transaction.verified:
+        raise HTTPException(status_code=409, detail="Il movimento è già stato verificato.")
+    transaction.business_related = payload.business_related
+    transaction.verified = True
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="finance_transaction.verified",
+        resource_type="financial_transaction",
+        resource_id=transaction.id,
+        outcome="verified",
+        details={
+            "business_related": transaction.business_related,
+            "direction": transaction.direction,
+            "amount_eur": str(transaction.amount_eur),
+        },
+    )
+    await session.commit()
+    await session.refresh(transaction)
+    return transaction
+
+
+@router.get("/finance/reserves", tags=["finance"])
+async def list_financial_reserves(
+    _: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rows = await session.scalars(select(FinancialReserve).order_by(FinancialReserve.category))
+    return [
+        {"category": row.category, "amount_eur": row.amount_eur, "active": row.active}
+        for row in rows
+    ]
+
+
+@router.put("/finance/reserves/{category}", tags=["finance"])
+async def update_financial_reserve(
+    category: str,
+    payload: ReserveUpdate,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    if category not in {"tax", "safety", "growth"}:
+        raise HTTPException(status_code=404, detail="Categoria di riserva non riconosciuta.")
+    reserve = await session.scalar(
+        select(FinancialReserve).where(FinancialReserve.category == category).with_for_update()
+    )
+    if reserve is None:
+        raise HTTPException(status_code=404, detail="Riserva non inizializzata.")
+    reserve.amount_eur = payload.amount_eur
+    reserve.active = payload.active
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="finance_reserve.updated",
+        resource_type="financial_reserve",
+        resource_id=reserve.id,
+        outcome="updated",
+        details={"category": category, "amount_eur": str(reserve.amount_eur), "active": reserve.active},
+    )
+    await session.commit()
+    return {"category": reserve.category, "amount_eur": reserve.amount_eur, "active": reserve.active}
+
+
+@router.get("/finance/planned-expenses", tags=["finance"])
+async def list_planned_expenses(
+    _: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rows = await session.scalars(
+        select(PlannedExpense).where(PlannedExpense.status == "planned")
+        .order_by(PlannedExpense.due_at.asc().nullslast())
+    )
+    return [
+        {"id": row.id, "description": row.description, "amount_eur": row.amount_eur,
+         "due_at": row.due_at, "status": row.status}
+        for row in rows
+    ]
+
+
+@router.post("/finance/planned-expenses", status_code=status.HTTP_201_CREATED, tags=["finance"])
+async def create_planned_expense(
+    payload: PlannedExpenseCreate,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    expense = PlannedExpense(
+        id=str(uuid.uuid4()),
+        description=payload.description,
+        amount_eur=payload.amount_eur,
+        due_at=payload.due_at,
+        status="planned",
+    )
+    session.add(expense)
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="finance_planned_expense.created",
+        resource_type="planned_expense",
+        resource_id=expense.id,
+        outcome="planned",
+        details={"description": expense.description, "amount_eur": str(expense.amount_eur)},
+    )
+    await session.commit()
+    await session.refresh(expense)
+    return {"id": expense.id, "description": expense.description, "amount_eur": expense.amount_eur,
+            "due_at": expense.due_at, "status": expense.status}
