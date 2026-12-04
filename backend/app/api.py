@@ -12,7 +12,7 @@ from app.db import get_db
 from app.audit import record_audit_event
 from app.finance import load_capital_position
 from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense, BudgetUsage, BudgetReservation, SystemAlert)
-from app.schemas import (LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate, AlertmanagerWebhookPayload, SystemAlertRead)
+from app.schemas import (LoginRequest, TokenResponse, BotEnabledUpdate, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate, AlertmanagerWebhookPayload, SystemAlertRead)
 from app.security import create_access_token, decode_access_token, verify_password
 from app.core import settings
 from app.rate_limit import enforce_login_rate_limit, LoginRateLimitExceeded
@@ -100,6 +100,39 @@ async def list_budgets(_: User = Depends(owner_user), session: AsyncSession = De
         }
         for budget in rows
     ]
+
+@router.put("/bots/{bot_code}/enabled", tags=["bots"])
+async def set_bot_enabled(
+    bot_code: str,
+    payload: BotEnabledUpdate,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    normalized_code = bot_code.strip().upper()
+    bot = await session.scalar(
+        select(Bot).where(Bot.code == normalized_code).with_for_update()
+    )
+    if bot is None:
+        raise HTTPException(status_code=404, detail="Bot non trovato.")
+    bot.enabled = payload.enabled
+    bot.status = "ready" if payload.enabled else "inactive"
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="bot.enabled" if payload.enabled else "bot.disabled",
+        resource_type="bot",
+        resource_id=bot.id,
+        outcome=bot.status,
+        details={"bot_code": bot.code, "enabled": bot.enabled,
+                 "note": "Activation changes availability only; external business actions remain disabled."},
+    )
+    await session.commit()
+    await session.refresh(bot)
+    await notify_user(owner.id, {"type": "bot.updated", "bot_code": bot.code, "enabled": bot.enabled})
+    return {"id": bot.id, "code": bot.code, "name": bot.name,
+            "status": bot.status, "enabled": bot.enabled}
+
 
 @router.post("/purchase-requests", response_model=PurchaseRequestRead,
              status_code=status.HTTP_201_CREATED, tags=["purchases"])
