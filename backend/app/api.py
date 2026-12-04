@@ -15,6 +15,7 @@ from app.security import create_access_token, decode_access_token, verify_passwo
 from app.core import settings
 from app.rate_limit import enforce_login_rate_limit, LoginRateLimitExceeded
 from redis.asyncio import Redis
+from app.notifications import notify_user
 
 router = APIRouter(prefix="/api/v1")
 bearer = HTTPBearer(auto_error=False)
@@ -164,6 +165,7 @@ async def create_purchase_request(
     )
     await session.commit()
     await session.refresh(request)
+    await notify_user(user.id, {"type": "purchase_request.created", "request_id": request.id, "status": request.status})
     return request
 
 @router.get("/finance/capital", tags=["finance"])
@@ -200,6 +202,7 @@ async def approve_purchase_request(
             correlation_id=request.idempotency_key,
         )
         await session.commit()
+        await notify_user(owner.id, {"type": "purchase_request.expired", "request_id": request.id})
         raise HTTPException(status_code=409, detail="La richiesta è scaduta e deve essere presentata nuovamente.")
     position = await load_capital_position(session)
     if Decimal(str(position["available_eur"])) < request.amount_eur:
@@ -231,6 +234,7 @@ async def approve_purchase_request(
     )
     await session.commit()
     await session.refresh(request)
+    await notify_user(owner.id, {"type": "purchase_request.approved", "request_id": request.id, "status": request.status})
     # This records approval only. It never submits an order or triggers a payment.
     return request
 
@@ -329,6 +333,7 @@ async def verify_financial_transaction(
     )
     await session.commit()
     await session.refresh(transaction)
+    await notify_user(owner.id, {"type": "finance_transaction.verified", "transaction_id": transaction.id})
     return transaction
 
 
@@ -372,6 +377,7 @@ async def update_financial_reserve(
         details={"category": category, "amount_eur": str(reserve.amount_eur), "active": reserve.active},
     )
     await session.commit()
+    await notify_user(owner.id, {"type": "finance_reserve.updated", "category": category})
     return {"category": reserve.category, "amount_eur": reserve.amount_eur, "active": reserve.active}
 
 
@@ -418,6 +424,7 @@ async def create_planned_expense(
     )
     await session.commit()
     await session.refresh(expense)
+    await notify_user(owner.id, {"type": "finance_planned_expense.created", "expense_id": expense.id})
     return {"id": expense.id, "description": expense.description, "amount_eur": expense.amount_eur,
             "due_at": expense.due_at, "status": expense.status}
 
@@ -472,6 +479,7 @@ async def reject_purchase_request(
     )
     await session.commit()
     await session.refresh(request)
+    await notify_user(owner.id, {"type": "purchase_request.rejected", "request_id": request.id, "status": request.status})
     return request
 
 
@@ -522,4 +530,5 @@ async def list_purchase_requests(
             )
     if changed:
         await session.commit()
+        await notify_user(_.id, {"type": "purchase_requests.expired"})
     return rows
