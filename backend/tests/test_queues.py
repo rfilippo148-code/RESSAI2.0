@@ -38,3 +38,10 @@ def test_audit_hash_is_deterministic_and_sensitive_to_payload():
     changed = {"action": "purchase.created", "details": {"amount": "11.00"}, "previous_hash": None}
     assert compute_event_hash(first) == compute_event_hash(same_content_different_order)
     assert compute_event_hash(first) != compute_event_hash(changed)
+
+
+def test_bot_task_refuses_real_execution():
+    from app.tasks import vendite_cycle
+
+    with pytest.raises(ValueError):
+        vendite_cycle.run("test-correlation", simulation=False)
