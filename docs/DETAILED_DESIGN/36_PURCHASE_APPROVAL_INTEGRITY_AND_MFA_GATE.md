@@ -18,3 +18,8 @@ L'hash copre i campi oggi presenti nel modello, ma non sostituisce il futuro sna
 ## Test
 
 Test unitari verificano stabilità canonica, sensibilità alle variazioni dei parametri, rifiuto di hash errati e blocco MFA in produzione. La migrazione 0011 deve essere eseguita negli ambienti prima di distribuire il codice.
+
+
+## Collegamento Flutter
+
+Il client inoltra l'hash ricevuto dal backend tramite header `X-Approval-Hash`; non lo ricalcola. Se la risposta non contiene un hash SHA-256 valido, l'app impedisce il tap di approvazione, mostra un avviso e ricarica la richiesta. L'errore del backend (incluso il blocco MFA in produzione) viene mostrato all'utente senza simulare successo.

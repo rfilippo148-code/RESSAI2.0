@@ -68,10 +68,82 @@ class ApiClient {
     _decode(response);
   }
 
-  Future<void> approvePurchaseRequest(String requestId) async {
+  Future<void> approvePurchaseRequest(
+    String requestId, {
+    required String approvalHash,
+  }) async {
+    if (!RegExp(r'^[a-fA-F0-9]{64}
+    _decode(response);
+  }
+
+  Future<void> rejectPurchaseRequest(String requestId) async {
+    final response = await _client.post(
+      _uri('/purchase-requests/$requestId/reject'),
+      headers: await _authHeaders(),
+    );
+    _decode(response);
+  }
+
+  Future<void> logout() async {
+    final token = await storage.read(key: 'ressai_access_token');
+    if (token == null) return;
+    await _client.post(_uri('/auth/logout'), headers: _headers(token));
+  }
+
+  Future<Map<String, dynamic>> _getMap(String path) async {
+    final value = _decode(await _client.get(_uri(path), headers: await _authHeaders()));
+    if (value is! Map<String, dynamic>) {
+      throw const ApiException('Formato dati ricevuto dal server non valido.');
+    }
+    return value;
+  }
+
+  Future<List<dynamic>> _getList(String path) async {
+    final value = _decode(await _client.get(_uri(path), headers: await _authHeaders()));
+    if (value is! List<dynamic>) {
+      throw const ApiException('Formato elenco ricevuto dal server non valido.');
+    }
+    return value;
+  }
+
+  Future<Map<String, String>> _authHeaders() async {
+    final token = await storage.read(key: 'ressai_access_token');
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Sessione scaduta. Accedi nuovamente.');
+    }
+    return _headers(token);
+  }
+
+  Map<String, String> _headers(String token) => {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+      };
+
+  dynamic _decode(http.Response response) {
+    dynamic decoded;
+    try {
+      decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    } on FormatException {
+      throw const ApiException('Risposta non valida dal server.');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = decoded is Map<String, dynamic> ? decoded['detail'] : null;
+      throw ApiException(detail is String ? detail : 'Errore server (${response.statusCode}).');
+    }
+    return decoded;
+  }
+
+  void dispose() => _client.close();
+}
+).hasMatch(approvalHash)) {
+      throw const ApiException('Impronta della richiesta non valida. Aggiorna i dati.');
+    }
     final response = await _client.post(
       _uri('/purchase-requests/$requestId/approve'),
-      headers: await _authHeaders(),
+      headers: {
+        ...await _authHeaders(),
+        'X-Approval-Hash': approvalHash,
+      },
     );
     _decode(response);
   }

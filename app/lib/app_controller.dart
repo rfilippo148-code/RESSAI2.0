@@ -116,9 +116,9 @@ class RessaiController extends ChangeNotifier {
     }
   }
 
-  Future<void> approvePurchase(String requestId) async {
+  Future<void> approvePurchase(String requestId, String approvalHash) async {
     try {
-      await _api?.approvePurchaseRequest(requestId);
+      await _api?.approvePurchaseRequest(requestId, approvalHash: approvalHash);
       await refreshDashboard();
     } catch (exception) {
       error = _friendlyError(exception);
