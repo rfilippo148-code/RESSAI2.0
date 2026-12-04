@@ -7,7 +7,7 @@ Requisiti: Python 3.12+, Docker Compose e Flutter stable.
 1. Copiare `.env.example` in `.env`. Impostare `APP_SECRET_KEY` con un valore casuale di almeno 32 caratteri, sostituire le password locali di PostgreSQL e Redis e generare `LITELLM_MASTER_KEY` e `LITELLM_SALT_KEY` casuali. Il salt LiteLLM deve essere conservato stabilmente e non cambiato dopo aver salvato credenziali provider. I valori di esempio sono esclusivamente per test locali.
 2. Avviare database, Redis, API e gateway LiteLLM:
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.app.yml -f docker-compose.monitoring.yml --profile application --profile monitoring up -d db redis api litellm prometheus grafana loki alloy postgres-exporter-ressai postgres-exporter-litellm redis-exporter node-exporter
+   docker compose -f docker-compose.yml -f docker-compose.app.yml -f docker-compose.monitoring.yml --profile application --profile monitoring up -d db redis api litellm prometheus alertmanager grafana loki alloy postgres-exporter-ressai postgres-exporter-litellm redis-exporter node-exporter
    ```
    LiteLLM usa un database PostgreSQL separato chiamato `litellm`; lo script di inizializzazione lo crea quando il volume PostgreSQL è nuovo. Se il volume esiste già, creare una volta il database `litellm` manualmente prima di avviare il gateway.
 3. Applicare le migrazioni:
@@ -65,3 +65,8 @@ Prima di una chiamata AI o di un servizio tecnico a pagamento, il futuro gateway
 
 
 Per attivare il monitoraggio locale su host Linux, avviare anche `docker-compose.monitoring.yml` con i profili `application` e `monitoring`. Grafana è disponibile soltanto su `http://127.0.0.1:3000`; Prometheus su `http://127.0.0.1:9090`. Alloy legge i log Docker da `/var/lib/docker/containers`, quindi questo overlay è predisposto per host Linux; Docker Desktop può richiedere un percorso log specifico.
+
+
+## Alertmanager e notifiche di sistema
+
+Prima di avviare il profilo monitoring, crea un token casuale condiviso tra Alertmanager e API. Dalla cartella principale del repository esegui: mkdir -p .secrets; openssl rand -hex 32 > .secrets/alertmanager_webhook_token; chmod 600 .secrets/alertmanager_webhook_token. Il file è escluso da Git e viene montato come secret Docker; non copiarlo in chat e non inserirlo nel repository. La variabile ALERTMANAGER_WEBHOOK_SECRET_FILE nel file .env deve indicare il percorso locale del file. Il compose monta il secret nell'API e in Alertmanager. Prometheus carica le regole per indisponibilità API/exporter, spazio disco, arretrato code, errori HTTP 5xx e latenza; Alertmanager inoltra gli stati firing e resolved all'endpoint autenticato RESSAI. L'interfaccia Alertmanager è raggiungibile solo in locale su http://127.0.0.1:9093.
