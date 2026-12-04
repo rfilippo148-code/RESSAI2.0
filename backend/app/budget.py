@@ -11,6 +11,11 @@ class BudgetLimitExceeded(Exception):
 class BudgetConfigurationError(Exception):
     pass
 
+class BudgetReservationAlreadyExists(Exception):
+    def __init__(self, reservation_id: str):
+        self.reservation_id = reservation_id
+        super().__init__("Una richiesta con questa chiave idempotenza esiste già.")
+
 async def record_budget_usage(
     session: AsyncSession,
     *,
@@ -96,6 +101,7 @@ async def reserve_budget(
     provider: str,
     idempotency_key: str,
     bot_code: str | None = None,
+    reject_existing: bool = False,
 ) -> BudgetReservation:
     if category not in {"ai_monthly", "infrastructure_monthly"}:
         raise ValueError("Categoria di spesa non riconosciuta.")
@@ -123,6 +129,8 @@ async def reserve_budget(
             raise ValueError("Chiave idempotenza già usata per una prenotazione diversa.")
         if existing.status == "released":
             raise ValueError("La prenotazione è stata rilasciata; usa una nuova chiave idempotenza.")
+        if reject_existing:
+            raise BudgetReservationAlreadyExists(existing.id)
         return existing
 
     budget = await session.scalar(
