@@ -294,12 +294,12 @@ async def verify_financial_transaction(
     owner: User = Depends(owner_user),
     session: AsyncSession = Depends(get_db),
 ):
+    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     transaction = await session.scalar(
         select(FinancialTransaction)
         .where(FinancialTransaction.id == transaction_id)
         .with_for_update()
     )
-    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     if transaction is None:
         raise HTTPException(status_code=404, detail="Movimento non trovato.")
     if transaction.verified:

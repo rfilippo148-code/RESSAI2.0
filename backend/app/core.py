@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
+from urllib.parse import urlsplit
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -35,3 +36,35 @@ def get_settings() -> Settings:
     return Settings()
 
 settings = get_settings()
+
+
+    @model_validator(mode="after")
+    def production_requirements(self):
+        if self.app_env != "production":
+            return self
+        if self.app_debug:
+            raise ValueError("APP_DEBUG deve essere false in produzione.")
+        database = urlsplit(self.database_url)
+        if (
+            database.scheme != "postgresql+asyncpg"
+            or not database.hostname
+            or database.hostname in {"localhost", "127.0.0.1", "::1"}
+            or not database.password
+            or "local_only_change_me" in self.database_url
+        ):
+            raise ValueError("DATABASE_URL deve puntare a PostgreSQL remoto con credenziali dedicate.")
+        redis = urlsplit(self.redis_url)
+        if (
+            redis.scheme != "rediss"
+            or not redis.hostname
+            or redis.hostname in {"localhost", "127.0.0.1", "::1"}
+            or not redis.password
+            or "local_only_change_me" in self.redis_url
+        ):
+            raise ValueError("REDIS_URL in produzione deve usare TLS e credenziali dedicate.")
+        if not self.cors_origins or any(
+            not origin.startswith("https://") or "*" in origin
+            for origin in self.cors_origins
+        ):
+            raise ValueError("CORS_ORIGINS in produzione deve contenere soltanto origini HTTPS esplicite.")
+        return self

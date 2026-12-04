@@ -343,3 +343,41 @@ async def test_audit_hash_chain_uses_strict_insert_order():
             assert second.previous_hash == first.event_hash
         finally:
             await session.rollback()
+
+
+def test_production_settings_reject_insecure_debug_and_origins():
+    from pydantic import SecretStr, ValidationError
+    from app.core import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(
+            app_env="production",
+            app_debug=True,
+            app_secret_key=SecretStr("s" * 40),
+            database_url="postgresql+asyncpg://user:password@db.example:5432/ressai",
+            redis_url="rediss://:password@redis.example:6379/0",
+            cors_origins=["https://app.example"],
+        )
+    with pytest.raises(ValidationError):
+        Settings(
+            app_env="production",
+            app_debug=False,
+            app_secret_key=SecretStr("s" * 40),
+            database_url="postgresql+asyncpg://user:password@db.example:5432/ressai",
+            redis_url="rediss://:password@redis.example:6379/0",
+            cors_origins=["http://app.example"],
+        )
+
+def test_production_settings_accept_only_tls_backends_and_explicit_origins():
+    from pydantic import SecretStr
+    from app.core import Settings
+
+    config = Settings(
+        app_env="production",
+        app_debug=False,
+        app_secret_key=SecretStr("s" * 40),
+        database_url="postgresql+asyncpg://user:password@db.example:5432/ressai",
+        redis_url="rediss://:password@redis.example:6379/0",
+        cors_origins=["https://app.example"],
+    )
+    assert config.app_env == "production"
