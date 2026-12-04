@@ -552,8 +552,6 @@ async def receive_alertmanager_alerts(
 
     owner_id = await session.scalar(select(User.id).where(User.role == "owner").limit(1))
     changed_count = 0
-    now = datetime.now(timezone.utc)
-
     for incoming in payload.alerts:
         labels = incoming.labels
         annotations = incoming.annotations
