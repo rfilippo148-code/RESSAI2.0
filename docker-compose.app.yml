@@ -1,0 +1,63 @@
+x-backend-common: &backend-common
+  build:
+    context: ./backend
+  env_file:
+    - .env
+  environment:
+    APP_ENV: development
+    DATABASE_URL: postgresql+asyncpg://ressai:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/ressai
+    REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *backend-common
+    profiles: ["application"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:8000:8000"]
+
+  worker-vendite:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.vendite", "--hostname=vendite@%h", "--concurrency=1"]
+  worker-magazzino:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.magazzino", "--hostname=magazzino@%h", "--concurrency=1"]
+  worker-contabilita:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.contabilita", "--hostname=contabilita@%h", "--concurrency=1"]
+  worker-gestore-acquisti:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.gestore_acquisti", "--hostname=gestore-acquisti@%h", "--concurrency=1"]
+  worker-cercatore:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.cercatore", "--hostname=cercatore@%h", "--concurrency=1"]
+  worker-controllore:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.controllore", "--hostname=controllore@%h", "--concurrency=1"]
+  worker-analista:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.analista", "--hostname=analista@%h", "--concurrency=1"]
+  worker-fotografo:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.fotografo", "--hostname=fotografo@%h", "--concurrency=1"]
+  worker-segreteria:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.segreteria", "--hostname=segreteria@%h", "--concurrency=1"]
+  worker-controllo-sistema:
+    <<: *backend-common
+    profiles: ["workers"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--queues=bot.controllo_sistema", "--hostname=controllo-sistema@%h", "--concurrency=1"]
