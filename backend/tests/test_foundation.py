@@ -365,6 +365,8 @@ def test_production_settings_reject_insecure_debug_and_origins():
             app_secret_key=SecretStr("s" * 40),
             database_url="postgresql+asyncpg://user:password@db.example:5432/ressai",
             redis_url="rediss://:password@redis.example:6379/0",
+            litellm_base_url="https://litellm.internal",
+            litellm_api_key=SecretStr("sk-" + "a" * 40),
             cors_origins=["http://app.example"],
         )
 
@@ -378,6 +380,8 @@ def test_production_settings_accept_only_tls_backends_and_explicit_origins():
         app_secret_key=SecretStr("s" * 40),
         database_url="postgresql+asyncpg://user:password@db.example:5432/ressai",
         redis_url="rediss://:password@redis.example:6379/0",
+        litellm_base_url="https://litellm.internal",
+        litellm_api_key=SecretStr("sk-" + "a" * 40),
         cors_origins=["https://app.example"],
     )
     assert config.app_env == "production"
