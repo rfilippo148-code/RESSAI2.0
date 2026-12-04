@@ -62,3 +62,6 @@ L'app Flutter usa REST per login, dashboard, budget, capitale e richieste di acq
 ## Prenotazione preventiva del budget
 
 Prima di una chiamata AI o di un servizio tecnico a pagamento, il futuro gateway deve prenotare il costo massimo stimato con `reserve_budget`. Le prenotazioni attive riducono immediatamente il residuo disponibile e impediscono che dieci bot consumino contemporaneamente lo stesso margine. Al termine, `settle_budget_reservation` sostituisce la stima con il costo effettivo; se la spesa supera la stima, l'evento viene registrato come `overrun` e ulteriori prenotazioni vengono bloccate dal limite. Le operazioni fallite rilasciano la prenotazione. LiteLLM è predisposto come gateway ma non contiene ancora provider/modelli né credenziali di inferenza: il meccanismo di prenotazione è testato, ma nessuna chiamata o costo AI viene generato finché non si configura il catalogo.
+
+
+Per attivare il monitoraggio locale su host Linux, avviare anche `docker-compose.monitoring.yml` con i profili `application` e `monitoring`. Grafana è disponibile soltanto su `http://127.0.0.1:3000`; Prometheus su `http://127.0.0.1:9090`. Alloy legge i log Docker da `/var/lib/docker/containers`, quindi questo overlay è predisposto per host Linux; Docker Desktop può richiedere un percorso log specifico.

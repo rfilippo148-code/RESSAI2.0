@@ -1,0 +1,88 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.13.6
+    profiles: ["monitoring"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [postgres-exporter-ressai, postgres-exporter-litellm, redis-exporter, node-exporter]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:13.3.0
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infrastructure/monitoring/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus, loki]
+    restart: unless-stopped
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: ["monitoring"]
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./infrastructure/monitoring/loki.yaml:/etc/loki/config.yaml:ro
+      - loki_data:/loki
+    restart: unless-stopped
+  alloy:
+    image: grafana/alloy:v1.22.0
+    profiles: ["monitoring"]
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./infrastructure/monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloy_data:/var/lib/alloy/data
+    depends_on: [loki]
+    restart: unless-stopped
+  postgres-exporter-ressai:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: ["monitoring"]
+    command: ["--datasource.uri=db:5432/ressai?sslmode=disable"]
+    environment:
+      DATA_SOURCE_USER: ressai
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  postgres-exporter-litellm:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: ["monitoring"]
+    command: ["--datasource.uri=db:5432/litellm?sslmode=disable"]
+    environment:
+      DATA_SOURCE_USER: ressai
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.99.0
+    profiles: ["monitoring"]
+    command: ["--redis.addr=redis://redis:6379"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    profiles: ["monitoring"]
+    command: ["--path.rootfs=/host", "--path.procfs=/host/proc", "--path.sysfs=/host/sys"]
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    restart: unless-stopped
+volumes:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  alloy_data:
