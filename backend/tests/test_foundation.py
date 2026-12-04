@@ -170,3 +170,19 @@ def test_purchase_approval_is_eur_only_until_fx_is_supported():
     assert PurchaseRequestCreate(**values).currency == "EUR"
     with pytest.raises(ValidationError):
         PurchaseRequestCreate(**values, currency="USD")
+
+
+def test_access_token_version_is_required_and_revocable(monkeypatch):
+    from app.security import create_access_token, decode_access_token
+    from app.core import settings
+    from jwt import InvalidTokenError
+
+    monkeypatch.setattr(settings.app_secret_key, "get_secret_value", lambda: "x" * 40)
+    token = create_access_token("owner-id", token_version=3)
+    assert decode_access_token(token)["ver"] == 3
+    token_without_version = __import__("jwt").encode(
+        {"sub": "owner-id", "iat": 1, "exp": 9999999999, "type": "access"},
+        "x" * 40, algorithm="HS256"
+    )
+    with pytest.raises(InvalidTokenError):
+        decode_access_token(token_without_version)

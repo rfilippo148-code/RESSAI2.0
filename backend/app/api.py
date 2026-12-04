@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -12,6 +12,9 @@ from app.finance import load_capital_position
 from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense, BudgetUsage)
 from app.schemas import (LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate)
 from app.security import create_access_token, decode_access_token, verify_password
+from app.core import settings
+from app.rate_limit import enforce_login_rate_limit, LoginRateLimitExceeded
+from redis.asyncio import Redis
 
 router = APIRouter(prefix="/api/v1")
 bearer = HTTPBearer(auto_error=False)
@@ -27,8 +30,8 @@ async def current_user(
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Token non valido o scaduto.") from exc
     user = await session.get(User, payload.get("sub"))
-    if user is None or not user.is_active:
-        raise HTTPException(status_code=401, detail="Utente non attivo.")
+    if user is None or not user.is_active or payload.get("ver") != user.token_version:
+        raise HTTPException(status_code=401, detail="Sessione non valida o revocata.")
     return user
 
 async def owner_user(user: User = Depends(current_user)) -> User:
@@ -37,11 +40,22 @@ async def owner_user(user: User = Depends(current_user)) -> User:
     return user
 
 @router.post("/auth/login", response_model=TokenResponse, tags=["authentication"])
-async def login(payload: LoginRequest, session: AsyncSession = Depends(get_db)):
+async def login(payload: LoginRequest, request: Request, session: AsyncSession = Depends(get_db)):
+    redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    try:
+        identity = f"{payload.email.lower()}:{request.client.host if request.client else 'unknown'}"
+        await enforce_login_rate_limit(redis, identity)
+    except LoginRateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail="Troppi tentativi di accesso. Riprova più tardi.",
+                            headers={"Retry-After": str(exc.retry_after)}) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Servizio di autenticazione temporaneamente non disponibile.") from exc
+    finally:
+        await redis.aclose()
     user = await session.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Credenziali non valide.")
-    return TokenResponse(access_token=create_access_token(user.id))
+    return TokenResponse(access_token=create_access_token(user.id, user.token_version))
 
 @router.get("/auth/me", tags=["authentication"])
 async def me(user: User = Depends(current_user)):
@@ -437,3 +451,23 @@ async def reject_purchase_request(
     await session.commit()
     await session.refresh(request)
     return request
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT, tags=["authentication"])
+async def logout(
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    # Incrementing the version immediately invalidates every outstanding access token.
+    user.token_version += 1
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=user.id,
+        action="auth.sessions_revoked",
+        resource_type="user",
+        resource_id=user.id,
+        outcome="revoked",
+        details={"new_token_version": user.token_version},
+    )
+    await session.commit()

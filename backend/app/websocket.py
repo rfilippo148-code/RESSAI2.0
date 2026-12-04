@@ -34,7 +34,7 @@ async def stream_user_events(websocket: WebSocket) -> None:
         return
     async with SessionLocal() as session:
         user = await session.get(User, payload.get("sub"))
-        if user is None or not user.is_active:
+        if user is None or not user.is_active or payload.get("ver") != user.token_version:
             await websocket.close(code=4401)
             return
         user_id = user.id
