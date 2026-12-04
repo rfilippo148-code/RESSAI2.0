@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
-from sqlalchemy import Boolean, DateTime, Index, JSON, Numeric, String, Text, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, JSON, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
 
@@ -32,6 +32,56 @@ class Budget(Base):
     limit_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     spent_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0"))
     requires_owner_approval: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+class FinanceSettings(Base):
+    __tablename__ = "finance_settings"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    initial_capital_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("500.00"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FinancialTransaction(Base):
+    __tablename__ = "financial_transactions"
+    __table_args__ = (
+        UniqueConstraint("source_type", "external_reference", name="uq_financial_source_reference"),
+        CheckConstraint("amount_eur > 0", name="ck_financial_transaction_amount_positive"),
+        CheckConstraint("direction IN ('income', 'expense')", name="ck_financial_transaction_direction"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    source_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    external_reference: Mapped[str | None] = mapped_column(String(200))
+    direction: Mapped[str] = mapped_column(String(10), nullable=False)
+    amount_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    business_related: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FinancialReserve(Base):
+    __tablename__ = "financial_reserves"
+    __table_args__ = (CheckConstraint("amount_eur >= 0", name="ck_financial_reserve_nonnegative"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    category: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    amount_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PlannedExpense(Base):
+    __tablename__ = "planned_expenses"
+    __table_args__ = (
+        CheckConstraint("amount_eur > 0", name="ck_planned_expense_positive"),
+        CheckConstraint("status IN ('planned', 'paid', 'cancelled')", name="ck_planned_expense_status"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    amount_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="planned")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
 
 class PurchaseApproval(Base):
     __tablename__ = "purchase_approvals"

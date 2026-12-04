@@ -1,7 +1,7 @@
 from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models import Bot, Budget
+from app.models import Bot, Budget, FinanceSettings, FinancialReserve
 
 BOT_DEFINITIONS = [
     ("VENDITE", "Vendite", "Vinted, eBay e Subito; annunci multipiattaforma, sincronizzazione disponibilità, ordini e tracking dove consentito, offerte adattive entro soglie, preparazione pacchi a cura dell'utente e resi/rimborsi con approvazione finale."),
@@ -26,4 +26,10 @@ async def seed_initial_configuration(session: AsyncSession) -> None:
     for category, amount in budgets.items():
         if category not in known_budgets:
             session.add(Budget(category=category, limit_eur=amount, spent_eur=Decimal("0"), requires_owner_approval=True))
+    if await session.get(FinanceSettings, "commercial") is None:
+        session.add(FinanceSettings(id="commercial", initial_capital_eur=Decimal("500.00")))
+    known_reserves = set((await session.scalars(select(FinancialReserve.category))).all())
+    for category in ("tax", "safety", "growth"):
+        if category not in known_reserves:
+            session.add(FinancialReserve(category=category, amount_eur=Decimal("0.00"), active=True))
     await session.commit()

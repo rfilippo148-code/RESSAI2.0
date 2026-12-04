@@ -2,11 +2,12 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.audit import record_audit_event
+from app.finance import load_capital_position
 from app.models import Bot, Budget, PurchaseApproval, User
 from app.schemas import LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead
 from app.security import create_access_token, decode_access_token, verify_password
@@ -52,7 +53,7 @@ async def list_bots(_: User = Depends(current_user), session: AsyncSession = Dep
              "status": b.status, "enabled": b.enabled} for b in rows]
 
 @router.get("/budgets", tags=["finance"])
-async def list_budgets(_: User = Depends(current_user), session: AsyncSession = Depends(get_db)):
+async def list_budgets(_: User = Depends(owner_user), session: AsyncSession = Depends(get_db)):
     rows = await session.scalars(select(Budget).order_by(Budget.category))
     return [{"category": b.category, "limit_eur": b.limit_eur, "spent_eur": b.spent_eur,
              "requires_owner_approval": b.requires_owner_approval} for b in rows]
@@ -126,12 +127,18 @@ async def create_purchase_request(
     await session.refresh(request)
     return request
 
+@router.get("/finance/capital", tags=["finance"])
+async def capital_position(_: User = Depends(owner_user), session: AsyncSession = Depends(get_db)):
+    return await load_capital_position(session)
+
 @router.post("/purchase-requests/{request_id}/approve", response_model=PurchaseRequestRead, tags=["purchases"])
 async def approve_purchase_request(
     request_id: str,
     owner: User = Depends(owner_user),
     session: AsyncSession = Depends(get_db),
 ):
+    # Serialize approvals so concurrent requests cannot spend the same available capital.
+    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": 731904222})
     request = await session.scalar(
         select(PurchaseApproval).where(PurchaseApproval.id == request_id).with_for_update()
     )
@@ -144,6 +151,12 @@ async def approve_purchase_request(
         request.status = "expired"
         await session.commit()
         raise HTTPException(status_code=409, detail="La richiesta è scaduta e deve essere presentata nuovamente.")
+    position = await load_capital_position(session)
+    if Decimal(str(position["available_eur"])) < request.amount_eur:
+        raise HTTPException(
+            status_code=409,
+            detail="Capitale commerciale disponibile insufficiente dopo riserve, spese previste e acquisti già approvati.",
+        )
     request.status = "approved"
     request.approved_by = owner.id
     request.approved_at = now
