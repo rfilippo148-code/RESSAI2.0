@@ -46,6 +46,15 @@ class ApiClient {
   Future<List<dynamic>> getBudgets() => _getList('/budgets');
   Future<Map<String, dynamic>> getCapital() => _getMap('/finance/capital');
   Future<List<dynamic>> getPurchaseRequests() => _getList('/purchase-requests');
+  Future<List<dynamic>> getSystemAlerts() => _getList('/system/alerts');
+
+  Future<void> acknowledgeSystemAlert(String alertId) async {
+    final response = await _client.post(
+      _uri('/system/alerts/$alertId/acknowledge'),
+      headers: await _authHeaders(),
+    );
+    _decode(response);
+  }
 
   Future<void> approvePurchaseRequest(String requestId) async {
     final response = await _client.post(
