@@ -22,7 +22,7 @@ class DashboardPage extends StatelessWidget {
     ('Vendite', CupertinoIcons.chart_bar), ('Magazzino', CupertinoIcons.cube_box),
     ('Contabilità', CupertinoIcons.doc_text), ('Gestore Acquisti', CupertinoIcons.cart),
     ('Cercatore', CupertinoIcons.search), ('Controllore', CupertinoIcons.checkmark_shield),
-    ('Analista', CupertinoIcons.chart_line_uptrend_xyaxis), ('Fotografo', CupertinoIcons.camera),
+    ('Analista', CupertinoIcons.chart_bar_alt_fill), ('Fotografo', CupertinoIcons.camera),
     ('Segreteria', CupertinoIcons.mail), ('Controllo Sistema', CupertinoIcons.waveform_path_ecg),
   ];
 
