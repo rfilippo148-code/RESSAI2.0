@@ -153,3 +153,20 @@ def test_budget_usage_rejects_unknown_categories_and_zero_cost():
         )
     with pytest.raises(ValueError):
         asyncio.run(zero_cost())
+
+
+def test_purchase_approval_is_eur_only_until_fx_is_supported():
+    from pydantic import ValidationError
+    from app.schemas import PurchaseRequestCreate
+
+    values = {
+        "description": "Acquisto prodotto test",
+        "vendor": "Venditore verificato",
+        "product_reference": "SKU-USD",
+        "quantity": 1,
+        "amount_eur": "20.00",
+        "idempotency_key": "unique-currency-key-001",
+    }
+    assert PurchaseRequestCreate(**values).currency == "EUR"
+    with pytest.raises(ValidationError):
+        PurchaseRequestCreate(**values, currency="USD")
