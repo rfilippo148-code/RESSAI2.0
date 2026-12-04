@@ -25,6 +25,7 @@ void main() {
     await tester.tap(find.text('Bot'));
     await tester.pumpAndSettle();
     expect(find.text('1 bot configurati su 10'), findsOneWidget);
+    expect(find.byType(Switch), findsOneWidget);
     await tester.tap(find.text('Finanza'));
     await tester.pumpAndSettle();
     expect(find.text('Budget mensili'), findsOneWidget);
