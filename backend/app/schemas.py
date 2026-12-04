@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
