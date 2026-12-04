@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.audit import record_audit_event
@@ -63,12 +64,34 @@ async def create_purchase_request(
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    existing = await session.scalar(
-        select(PurchaseApproval).where(PurchaseApproval.idempotency_key == payload.idempotency_key)
+    request_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc)
+    statement = (
+        pg_insert(PurchaseApproval)
+        .values(
+            id=request_id,
+            description=payload.description,
+            vendor=payload.vendor,
+            product_reference=payload.product_reference,
+            quantity=payload.quantity,
+            amount_eur=payload.amount_eur,
+            currency=payload.currency,
+            idempotency_key=payload.idempotency_key,
+            status="pending",
+            requested_by=user.id,
+            expires_at=now + timedelta(hours=24),
+        )
+        .on_conflict_do_nothing(index_elements=["idempotency_key"])
+        .returning(PurchaseApproval.id)
     )
-    if existing is not None:
-        same_request = (
+    inserted_id = await session.scalar(statement)
+    if inserted_id is None:
+        existing = await session.scalar(
+            select(PurchaseApproval).where(PurchaseApproval.idempotency_key == payload.idempotency_key)
+        )
+        same_request = existing is not None and (
             existing.requested_by == user.id
+            and existing.description == payload.description
             and existing.vendor == payload.vendor
             and existing.product_reference == payload.product_reference
             and existing.quantity == payload.quantity
@@ -78,20 +101,9 @@ async def create_purchase_request(
         if not same_request:
             raise HTTPException(status_code=409, detail="Chiave idempotenza già usata per una richiesta diversa.")
         return existing
-    request = PurchaseApproval(
-        id=str(uuid.uuid4()),
-        description=payload.description,
-        vendor=payload.vendor,
-        product_reference=payload.product_reference,
-        quantity=payload.quantity,
-        amount_eur=payload.amount_eur,
-        currency=payload.currency,
-        idempotency_key=payload.idempotency_key,
-        status="pending",
-        requested_by=user.id,
-        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
-    )
-    session.add(request)
+    request = await session.get(PurchaseApproval, inserted_id)
+    if request is None:
+        raise HTTPException(status_code=500, detail="Impossibile rileggere la richiesta creata.")
     await record_audit_event(
         session,
         actor_type="user",
