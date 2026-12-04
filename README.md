@@ -41,7 +41,8 @@ Their approved functional requirements, workflows and constraints are maintained
 ## Repository layout
 
 - `app/`: Flutter application.
-- `backend/app/`: FastAPI application, models, API, security and Celery worker scaffolding.
+- `backend/app/`: FastAPI application, models, API, security, audit chain and Celery worker scaffolding.
+- `docker-compose.app.yml`: local API service and ten isolated worker containers.
 - `backend/alembic/`: PostgreSQL schema migrations.
 - `backend/tests/`: automated backend tests.
 - `.github/workflows/`: backend and Flutter CI.
