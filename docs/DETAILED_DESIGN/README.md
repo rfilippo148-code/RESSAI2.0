@@ -20,29 +20,29 @@ Una modifica ai requisiti approvati deve essere tracciata e confermata, non intr
 | ID | Documento | Ambito | Stato |
 |---|---|---|---|
 | DD-00 | Questo indice | Metodo e piano | In corso |
-| DD-01 | 01_SYSTEM_ARCHITECTURE.md | Architettura, componenti, flussi, ambienti e resilienza | Prima versione |
-| DD-02 | 02_SECURITY_AND_AUTHORIZATION.md | Identità, ruoli, sessioni, policy, approvazioni, kill switch e minacce | Da progettare |
-| DD-03 | 03_DATA_MODEL.md | Entità, relazioni, vincoli, stati, migrazioni e conservazione | Da progettare |
-| DD-04 | 04_API_AND_EVENTS.md | REST, WebSocket, payload, errori, versionamento ed eventi | Da progettare |
-| DD-05 | 05_ORCHESTRATION_AND_WORKERS.md | Dieci code, scheduler, task, retry, idempotenza e dead-letter | Da progettare |
-| DD-06 | 06_AI_AND_COST_CONTROL.md | LiteLLM, routing, provider, privacy, budget e fallback | Da progettare |
-| DD-07 | 07_ACCOUNTING_AND_CAPITAL.md | Ledger, movimenti, riserve, capitale libero e report | Da progettare |
-| DD-08 | 08_PURCHASES_AND_APPROVALS.md | Opportunità, richieste, approvazioni e riserve | Da progettare |
-| DD-09 | 09_FINDER_BOT.md | Fonti, ricerca, deduplica, qualità e ranking | Da progettare |
-| DD-10 | 10_CONTROLLER_BOT.md | Verifiche, prove, rischio, blocchi e riesame | Da progettare |
-| DD-11 | 11_ANALYST_BOT.md | Costi, scenari, margini, rotazione e confidenza | Da progettare |
-| DD-12 | 12_PURCHASE_MANAGER_BOT.md | Confronto, selezione, approvazioni e dashboard | Da progettare |
-| DD-13 | 13_WAREHOUSE_BOT.md | Prodotti, ricezione, giacenze e prenotazioni | Da progettare |
-| DD-14 | 14_SALES_BOT.md | Annunci, prezzi, offerte, ordini, sincronizzazione e resi | Da progettare |
-| DD-15 | 15_PHOTOGRAPHER_BOT.md | Foto, elaborazione, fedeltà, versioni e qualità | Da progettare |
-| DD-16 | 16_SECRETARY_BOT.md | Email, messaggi, allegati, quarantena, invio e audit | Da progettare |
-| DD-17 | 17_SYSTEM_CONTROL_BOT.md | Monitoraggio, diagnosi, incidenti, recovery e aggiornamenti | Da progettare |
-| DD-18 | 18_FLUTTER_APP_UX.md | Navigazione, schermate, stati, accessibilità, cache e notifiche | Da progettare |
-| DD-19 | 19_INFRASTRUCTURE_AND_EU_DEPLOYMENT.md | Hosting, reti, segreti, storage, ambienti e costi | Da progettare |
-| DD-20 | 20_BACKUP_AND_DISASTER_RECOVERY.md | RPO/RTO, copie, cifratura, restore e prove | Da progettare |
-| DD-21 | 21_EXTERNAL_INTEGRATIONS.md | Adapter, capability, sandbox, webhook e policy provider | Da progettare |
-| DD-22 | 22_TESTING_AND_QUALITY.md | Unit, integration, contract, security, E2E e device test | Da progettare |
-| DD-23 | 23_SIMULATION_AND_RELEASE.md | Simulazione 14 giorni, report, gate G0-G6 e stabilizzazione 60 giorni | Da progettare |
+| DD-01 | 01_SYSTEM_ARCHITECTURE.md | Architettura, componenti, flussi, ambienti e resilienza | Prima versione redatta |
+| DD-02 | 02_SECURITY_AND_AUTHORIZATION.md | Identità, ruoli, sessioni, policy, approvazioni, kill switch e minacce | Prima versione redatta |
+| DD-03 | 03_DATA_MODEL.md | Entità, relazioni, vincoli, stati, migrazioni e conservazione | Prima versione redatta |
+| DD-04 | 04_API_AND_EVENTS.md | REST, WebSocket, payload, errori, versionamento ed eventi | Prima versione redatta |
+| DD-05 | 05_ORCHESTRATION_AND_WORKERS.md | Dieci code, scheduler, task, retry, idempotenza e dead-letter | Prima versione redatta |
+| DD-06 | 06_AI_AND_COST_CONTROL.md | LiteLLM, routing, provider, privacy, budget e fallback | Prima versione redatta |
+| DD-07 | 07_ACCOUNTING_AND_CAPITAL.md | Ledger, movimenti, riserve, capitale libero e report | Prima versione redatta |
+| DD-08 | 08_PURCHASES_AND_APPROVALS.md | Opportunità, richieste, approvazioni e riserve | Prima versione redatta |
+| DD-09 | 09_FINDER_BOT.md | Fonti, ricerca, deduplica, qualità e ranking | Prima versione redatta |
+| DD-10 | 10_CONTROLLER_BOT.md | Verifiche, prove, rischio, blocchi e riesame | Prima versione redatta |
+| DD-11 | 11_ANALYST_BOT.md | Costi, scenari, margini, rotazione e confidenza | Prima versione redatta |
+| DD-12 | 12_PURCHASE_MANAGER_BOT.md | Confronto, selezione, approvazioni e dashboard | Prima versione redatta |
+| DD-13 | 13_WAREHOUSE_BOT.md | Prodotti, ricezione, giacenze e prenotazioni | Prima versione redatta |
+| DD-14 | 14_SALES_BOT.md | Annunci, prezzi, offerte, ordini, sincronizzazione e resi | Prima versione redatta |
+| DD-15 | 15_PHOTOGRAPHER_BOT.md | Foto, elaborazione, fedeltà, versioni e qualità | Prima versione redatta |
+| DD-16 | 16_SECRETARY_BOT.md | Email, messaggi, allegati, quarantena, invio e audit | Prima versione redatta |
+| DD-17 | 17_SYSTEM_CONTROL_BOT.md | Monitoraggio, diagnosi, incidenti, recovery e aggiornamenti | Prima versione redatta |
+| DD-18 | 18_FLUTTER_APP_UX.md | Navigazione, schermate, stati, accessibilità, cache e notifiche | Prima versione redatta |
+| DD-19 | 19_INFRASTRUCTURE_AND_EU_DEPLOYMENT.md | Hosting, reti, segreti, storage, ambienti e costi | Prima versione redatta |
+| DD-20 | 20_BACKUP_AND_DISASTER_RECOVERY.md | RPO/RTO, copie, cifratura, restore e prove | Prima versione redatta |
+| DD-21 | 21_EXTERNAL_INTEGRATIONS.md | Adapter, capability, sandbox, webhook e policy provider | Prima versione redatta |
+| DD-22 | 22_TESTING_AND_QUALITY.md | Unit, integration, contract, security, E2E e device test | Prima versione redatta |
+| DD-23 | 23_SIMULATION_AND_RELEASE.md | Simulazione 14 giorni, report, gate G0-G6 e stabilizzazione 60 giorni | Prima versione redatta |
 
 ## Struttura obbligatoria di ogni specifica
 Ogni capitolo dovrà contenere:
