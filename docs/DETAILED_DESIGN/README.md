@@ -1,0 +1,80 @@
+# RESSAI — Progettazione dettagliata
+
+Versione: 0.1
+Stato: in elaborazione
+Riferimenti: docs/REQUIREMENTS.md e docs/MASTER_DESIGN.md.
+
+## Scopo
+Questa cartella trasforma le decisioni approvate in specifiche tecniche e funzionali verificabili. Una funzione descritta non è automaticamente implementata né operativa.
+
+## Gerarchia
+1. Sicurezza, privacy, autorizzazioni e approvazioni umane.
+2. Requisiti approvati in docs/REQUIREMENTS.md.
+3. Specifiche dettagliate di questa cartella.
+4. Scelte implementative nel codice.
+
+Una modifica ai requisiti approvati deve essere tracciata e confermata, non introdotta implicitamente.
+
+## Piano completo
+
+| ID | Documento | Ambito | Stato |
+|---|---|---|---|
+| DD-00 | Questo indice | Metodo e piano | In corso |
+| DD-01 | 01_SYSTEM_ARCHITECTURE.md | Architettura, componenti, flussi, ambienti e resilienza | Prima versione |
+| DD-02 | 02_SECURITY_AND_AUTHORIZATION.md | Identità, ruoli, sessioni, policy, approvazioni, kill switch e minacce | Da progettare |
+| DD-03 | 03_DATA_MODEL.md | Entità, relazioni, vincoli, stati, migrazioni e conservazione | Da progettare |
+| DD-04 | 04_API_AND_EVENTS.md | REST, WebSocket, payload, errori, versionamento ed eventi | Da progettare |
+| DD-05 | 05_ORCHESTRATION_AND_WORKERS.md | Dieci code, scheduler, task, retry, idempotenza e dead-letter | Da progettare |
+| DD-06 | 06_AI_AND_COST_CONTROL.md | LiteLLM, routing, provider, privacy, budget e fallback | Da progettare |
+| DD-07 | 07_ACCOUNTING_AND_CAPITAL.md | Ledger, movimenti, riserve, capitale libero e report | Da progettare |
+| DD-08 | 08_PURCHASES_AND_APPROVALS.md | Opportunità, richieste, approvazioni e riserve | Da progettare |
+| DD-09 | 09_FINDER_BOT.md | Fonti, ricerca, deduplica, qualità e ranking | Da progettare |
+| DD-10 | 10_CONTROLLER_BOT.md | Verifiche, prove, rischio, blocchi e riesame | Da progettare |
+| DD-11 | 11_ANALYST_BOT.md | Costi, scenari, margini, rotazione e confidenza | Da progettare |
+| DD-12 | 12_PURCHASE_MANAGER_BOT.md | Confronto, selezione, approvazioni e dashboard | Da progettare |
+| DD-13 | 13_WAREHOUSE_BOT.md | Prodotti, ricezione, giacenze e prenotazioni | Da progettare |
+| DD-14 | 14_SALES_BOT.md | Annunci, prezzi, offerte, ordini, sincronizzazione e resi | Da progettare |
+| DD-15 | 15_PHOTOGRAPHER_BOT.md | Foto, elaborazione, fedeltà, versioni e qualità | Da progettare |
+| DD-16 | 16_SECRETARY_BOT.md | Email, messaggi, allegati, quarantena, invio e audit | Da progettare |
+| DD-17 | 17_SYSTEM_CONTROL_BOT.md | Monitoraggio, diagnosi, incidenti, recovery e aggiornamenti | Da progettare |
+| DD-18 | 18_FLUTTER_APP_UX.md | Navigazione, schermate, stati, accessibilità, cache e notifiche | Da progettare |
+| DD-19 | 19_INFRASTRUCTURE_AND_EU_DEPLOYMENT.md | Hosting, reti, segreti, storage, ambienti e costi | Da progettare |
+| DD-20 | 20_BACKUP_AND_DISASTER_RECOVERY.md | RPO/RTO, copie, cifratura, restore e prove | Da progettare |
+| DD-21 | 21_EXTERNAL_INTEGRATIONS.md | Adapter, capability, sandbox, webhook e policy provider | Da progettare |
+| DD-22 | 22_TESTING_AND_QUALITY.md | Unit, integration, contract, security, E2E e device test | Da progettare |
+| DD-23 | 23_SIMULATION_AND_RELEASE.md | Simulazione 14 giorni, report, gate G0-G6 e stabilizzazione 60 giorni | Da progettare |
+
+## Struttura obbligatoria di ogni specifica
+Ogni capitolo dovrà contenere:
+1. Obiettivo e perimetro.
+2. Requisiti funzionali numerati e verificabili.
+3. Requisiti non funzionali e vincoli.
+4. Attori, ruoli e permessi.
+5. Input, output, fonti e qualità dei dati.
+6. Flussi normali e casi limite.
+7. Stati e transizioni consentite.
+8. API, eventi e dipendenze.
+9. Errori, timeout, retry, duplicati e riconciliazione.
+10. Sicurezza, privacy, audit e conservazione.
+11. Metriche, log e allarmi.
+12. Casi di test e criteri di accettazione.
+13. Decisioni aperte e dipendenze da fornitori.
+14. Tracciabilità ai requisiti approvati e allo stato del codice.
+
+## Vincoli da preservare
+- Capitale commerciale iniziale: 500 EUR.
+- Budget AI condiviso: 30 EUR/mese.
+- Budget infrastruttura separato: 20 EUR/mese.
+- Nessun aumento o trasferimento dal capitale commerciale senza avviso e autorizzazione esplicita.
+- Dati, documenti, foto, log, telemetria e backup nell'UE, inclusi subfornitori e accessi.
+- Ogni acquisto reale richiede approvazione umana individuale, vincolata ai parametri esatti.
+- Nessun bot può effettuare autonomamente ordini o pagamenti.
+- Simulazione di almeno 14 giorni senza effetti esterni reali.
+- Go-live solo dopo approvazione finale; monitoraggio intensivo per 60 giorni.
+- Nessun acquisto di server o servizi durante la fase iniziale di progettazione.
+
+## Stati di completamento
+- Progettato: specifica revisionata con flussi, stati, contratti, errori, sicurezza e test.
+- Implementato: codice presente e test pertinenti superati.
+- Operativo: configurazione, autorizzazione, collaudo nell'ambiente previsto e prova osservabile.
+Questi stati non sono intercambiabili.
