@@ -5,9 +5,20 @@ services:
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=15d"]
     volumes:
       - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus_data:/prometheus
     ports: ["127.0.0.1:9090:9090"]
-    depends_on: [postgres-exporter-ressai, postgres-exporter-litellm, redis-exporter, node-exporter]
+    depends_on: [alertmanager, postgres-exporter-ressai, postgres-exporter-litellm, redis-exporter, node-exporter]
+    restart: unless-stopped
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    profiles: ["monitoring"]
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./infrastructure/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    secrets: [alertmanager_webhook_token]
+    ports: ["127.0.0.1:9093:9093"]
     restart: unless-stopped
   grafana:
     image: grafana/grafana:13.3.0
@@ -83,8 +94,17 @@ services:
     volumes:
       - /:/host:ro,rslave
     restart: unless-stopped
+  api:
+    secrets: [alertmanager_webhook_token]
+    environment:
+      ALERTMANAGER_WEBHOOK_SECRET_FILE: /run/secrets/alertmanager_webhook_token
 volumes:
   prometheus_data:
+  alertmanager_data:
   grafana_data:
   loki_data:
   alloy_data:
+
+secrets:
+  alertmanager_webhook_token:
+    file: \${ALERTMANAGER_WEBHOOK_SECRET_FILE:-./.secrets/alertmanager_webhook_token}
