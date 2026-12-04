@@ -127,8 +127,18 @@ class DashboardScreen extends StatelessWidget {
                         item is Map && item['status'] == 'pending'))
                       _PurchaseCard(
                         request: request as Map,
-                        onApprove: () => _confirmPurchase(context, request as Map, true),
-                        onReject: () => _confirmPurchase(context, request as Map, false),
+                        onApprove: () => _confirmPurchase(
+                          context,
+                          request as Map,
+                          true,
+                          () => controller.approvePurchase((request as Map)['id'].toString()),
+                        ),
+                        onReject: () => _confirmPurchase(
+                          context,
+                          request as Map,
+                          false,
+                          () => controller.rejectPurchase((request as Map)['id'].toString()),
+                        ),
                       ),
                   const SizedBox(height: 24),
                   Row(
@@ -217,7 +227,12 @@ class _BotRow extends StatelessWidget {
 }
 
 
-Future<void> _confirmPurchase(BuildContext context, Map request, bool approve) async {
+Future<void> _confirmPurchase(
+  BuildContext context,
+  Map request,
+  bool approve,
+  Future<void> Function() onConfirmed,
+) async {
   final amount = request['amount_eur']?.toString() ?? '—';
   final vendor = request['vendor']?.toString() ?? 'Venditore';
   final product = request['product_reference']?.toString() ?? 'Prodotto';
@@ -242,13 +257,8 @@ Future<void> _confirmPurchase(BuildContext context, Map request, bool approve) a
       ],
     ),
   );
-  if (confirmed == true) {
-    final id = request['id']?.toString();
-    if (id != null && context.mounted) {
-      if (approve) {
-        await context.findAncestorStateOfType<State<DashboardScreen>>();
-      }
-    }
+  if (confirmed == true && context.mounted) {
+    await onConfirmed();
   }
 }
 
@@ -274,6 +284,9 @@ class _PurchaseCard extends StatelessWidget {
               const SizedBox(height: 5),
               Text(request['vendor']?.toString() ?? 'Venditore non indicato',
                   style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+              const SizedBox(height: 5),
+              Text('Quantità: ${request['quantity']?.toString() ?? '—'}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
               const SizedBox(height: 8),
               Text('${request['amount_eur']?.toString() ?? '—'} €',
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
