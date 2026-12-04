@@ -1,4 +1,6 @@
 import uuid
+import hmac
+from pathlib import Path
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -9,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.audit import record_audit_event
 from app.finance import load_capital_position
-from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense, BudgetUsage, BudgetReservation)
-from app.schemas import (LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate)
+from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense, BudgetUsage, BudgetReservation, SystemAlert)
+from app.schemas import (LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate, AlertmanagerWebhookPayload, SystemAlertRead)
 from app.security import create_access_token, decode_access_token, verify_password
 from app.core import settings
 from app.rate_limit import enforce_login_rate_limit, LoginRateLimitExceeded
@@ -532,3 +534,146 @@ async def list_purchase_requests(
         await session.commit()
         await notify_user(_.id, {"type": "purchase_requests.expired"})
     return rows
+
+
+@router.post("/system/alerts/webhook", include_in_schema=False)
+async def receive_alertmanager_alerts(
+    payload: AlertmanagerWebhookPayload,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+):
+    try:
+        secret = Path(settings.alertmanager_webhook_secret_file).read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="Segreto webhook di monitoraggio non disponibile.") from exc
+    scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
+    if not secret or scheme.lower() != "bearer" or not hmac.compare_digest(supplied, secret):
+        raise HTTPException(status_code=401, detail="Webhook non autorizzato.")
+
+    owner_id = await session.scalar(select(User.id).where(User.role == "owner").limit(1))
+    changed_count = 0
+    now = datetime.now(timezone.utc)
+
+    for incoming in payload.alerts:
+        labels = incoming.labels
+        annotations = incoming.annotations
+        fingerprint = incoming.fingerprint
+        severity = labels.get("severity", "warning").lower()
+        if severity not in {"critical", "warning", "info"}:
+            severity = "warning"
+        alert_name = labels.get("alertname", "Unknown")[:150]
+        summary = annotations.get("summary", alert_name)[:500]
+        description = annotations.get("description", "")[:10000]
+        alert = await session.scalar(
+            select(SystemAlert).where(SystemAlert.fingerprint == fingerprint).with_for_update()
+        )
+        incoming_status = incoming.status
+        if alert is None:
+            alert = SystemAlert(
+                id=str(uuid.uuid4()),
+                fingerprint=fingerprint,
+                alert_name=alert_name,
+                severity=severity,
+                status=incoming_status,
+                summary=summary,
+                description=description,
+                labels=labels,
+                annotations=annotations,
+                starts_at=incoming.starts_at,
+                ends_at=incoming.ends_at if incoming_status == "resolved" else None,
+            )
+            session.add(alert)
+            changed = True
+        else:
+            next_status = incoming_status
+            if alert.status == "acknowledged" and incoming_status == "firing":
+                next_status = "acknowledged"
+            if alert.status == "resolved" and incoming_status == "firing":
+                alert.acknowledged_at = None
+                alert.acknowledged_by = None
+            changed = (
+                alert.status != next_status
+                or alert.severity != severity
+                or alert.summary != summary
+                or alert.description != description
+                or alert.labels != labels
+                or alert.annotations != annotations
+            )
+            alert.status = next_status
+            alert.severity = severity
+            alert.alert_name = alert_name
+            alert.summary = summary
+            alert.description = description
+            alert.labels = labels
+            alert.annotations = annotations
+            alert.starts_at = incoming.starts_at
+            alert.ends_at = incoming.ends_at if incoming_status == "resolved" else None
+
+        if changed:
+            changed_count += 1
+            await record_audit_event(
+                session,
+                actor_type="system",
+                actor_id="alertmanager",
+                action="system_alert.updated",
+                resource_type="system_alert",
+                resource_id=alert.id,
+                outcome=alert.status,
+                details={
+                    "alert_name": alert.alert_name,
+                    "severity": alert.severity,
+                    "status": alert.status,
+                    "summary": alert.summary,
+                },
+                correlation_id=fingerprint,
+            )
+
+    if changed_count:
+        await session.commit()
+        if owner_id:
+            await notify_user(owner_id, {"type": "system.alerts.updated", "count": changed_count})
+    return {"received": len(payload.alerts), "changed": changed_count}
+
+
+@router.get("/system/alerts", response_model=list[SystemAlertRead], tags=["system"])
+async def list_system_alerts(
+    _: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rows = await session.scalars(
+        select(SystemAlert).order_by(SystemAlert.received_at.desc()).limit(100)
+    )
+    return list(rows)
+
+
+@router.post("/system/alerts/{alert_id}/acknowledge", response_model=SystemAlertRead, tags=["system"])
+async def acknowledge_system_alert(
+    alert_id: str,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    alert = await session.scalar(
+        select(SystemAlert).where(SystemAlert.id == alert_id).with_for_update()
+    )
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Avviso non trovato.")
+    if alert.status != "firing":
+        raise HTTPException(status_code=409, detail="Solo un avviso attivo può essere preso in carico.")
+    alert.status = "acknowledged"
+    alert.acknowledged_at = datetime.now(timezone.utc)
+    alert.acknowledged_by = owner.id
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="system_alert.acknowledged",
+        resource_type="system_alert",
+        resource_id=alert.id,
+        outcome="acknowledged",
+        details={"alert_name": alert.alert_name, "severity": alert.severity},
+        correlation_id=alert.fingerprint,
+    )
+    await session.commit()
+    await session.refresh(alert)
+    await notify_user(owner.id, {"type": "system.alert.acknowledged", "alert_id": alert.id})
+    return alert
