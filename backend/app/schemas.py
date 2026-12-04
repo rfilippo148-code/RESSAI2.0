@@ -18,7 +18,7 @@ class PurchaseRequestCreate(BaseModel):
     product_reference: str = Field(min_length=2, max_length=200)
     quantity: int = Field(gt=0, le=10000)
     amount_eur: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    currency: str = Field(default="EUR", pattern="^[A-Z]{3}$")
+    currency: Literal["EUR"] = "EUR"
     idempotency_key: str = Field(min_length=16, max_length=100)
 
 class PurchaseRequestRead(BaseModel):
