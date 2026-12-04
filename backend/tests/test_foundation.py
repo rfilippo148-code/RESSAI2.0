@@ -95,3 +95,15 @@ def test_ai_budget_never_has_negative_remaining_amount():
 
     assert remaining_budget(Decimal("30.00"), Decimal("12.50")) == Decimal("17.50")
     assert remaining_budget(Decimal("30.00"), Decimal("35.00")) == Decimal("0")
+
+
+@pytest.mark.asyncio
+async def test_seeded_financial_position_starts_at_commercial_capital():
+    from decimal import Decimal
+    from app.db import SessionLocal
+    from app.finance import load_capital_position
+
+    async with SessionLocal() as session:
+        position = await load_capital_position(session)
+    assert position["initial_capital_eur"] == Decimal("500.00")
+    assert position["available_eur"] == Decimal("500.00")

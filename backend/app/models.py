@@ -35,6 +35,7 @@ class Budget(Base):
 
 class FinanceSettings(Base):
     __tablename__ = "finance_settings"
+    __table_args__ = (CheckConstraint("initial_capital_eur >= 0", name="ck_finance_initial_capital_nonnegative"),)
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     initial_capital_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("500.00"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

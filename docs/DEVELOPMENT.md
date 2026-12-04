@@ -39,7 +39,7 @@ ruff check --select F app tests
 
 ## Limiti attuali
 
-I dieci worker e le code indipendenti sono predisposti, ma i task sono ancora scaffolding di simulazione: non eseguono flussi aziendali reali. L'API ha un primo login email/password, consultazione protetta di bot e budget e richieste di approvazione acquisto circoscritte, con scadenza, idempotenza e audit. L'approvazione registra il consenso ma non invia ordini né pagamenti.
+I dieci worker e le code indipendenti sono predisposti, ma i task sono ancora scaffolding di simulazione: non eseguono flussi aziendali reali. L'API ha un primo login email/password, consultazione protetta di bot e budget, endpoint di capitale commerciale, richieste di approvazione acquisto circoscritte, con scadenza, idempotenza, audit e blocco se il capitale libero non basta. Il ledger considera soltanto movimenti aziendali verificati; il collegamento bancario in sola lettura e l'importazione documentale devono ancora essere integrati. L'approvazione registra il consenso ma non invia ordini né pagamenti.
 
 Non sono ancora implementati MFA, rate limiting, revoca sessioni, WebSocket applicativo autenticato, orchestrazione completa dei bot, provider AI, connettori marketplace/banca/email/spedizioni/pagamenti, backup cloud automatizzati, deploy UE e collaudo di ripristino. Non esporre l'API pubblicamente e non usare dati reali finché hardening, integrazioni, verifiche legali e test end-to-end non saranno completati.
 
