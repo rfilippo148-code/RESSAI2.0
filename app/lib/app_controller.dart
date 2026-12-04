@@ -126,6 +126,16 @@ class RessaiController extends ChangeNotifier {
     }
   }
 
+  Future<void> setBotEnabled(String botCode, bool enabled) async {
+    try {
+      await _api?.setBotEnabled(botCode, enabled);
+      await refreshDashboard();
+    } catch (exception) {
+      error = _friendlyError(exception);
+      notifyListeners();
+    }
+  }
+
   Future<void> acknowledgeAlert(String alertId) async {
     try {
       await _api?.acknowledgeSystemAlert(alertId);
