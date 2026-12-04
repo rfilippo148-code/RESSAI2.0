@@ -36,3 +36,43 @@ class PurchaseRequestRead(BaseModel):
     approved_at: datetime | None
     expires_at: datetime
     created_at: datetime
+
+
+from typing import Literal
+
+class FinanceTransactionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_type: Literal["manual", "bank_readonly", "document"]
+    external_reference: str | None = Field(default=None, min_length=1, max_length=200)
+    direction: Literal["income", "expense"]
+    amount_eur: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    description: str = Field(min_length=3, max_length=500)
+    occurred_at: datetime
+
+class FinanceTransactionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    source_type: str
+    external_reference: str | None
+    direction: str
+    amount_eur: Decimal
+    description: str
+    occurred_at: datetime
+    business_related: bool
+    verified: bool
+    created_at: datetime
+
+class FinanceTransactionVerify(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    business_related: bool
+
+class ReserveUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    amount_eur: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    active: bool = True
+
+class PlannedExpenseCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    description: str = Field(min_length=3, max_length=500)
+    amount_eur: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    due_at: datetime | None = None
