@@ -100,3 +100,26 @@ Non dedurre lo stato operativo dalla sola presenza di un file o di un endpoint.
 Un requisito può passare a **Progettato** solo quando il capitolo contiene flussi, stati, permessi, casi limite, errori, sicurezza, audit e test. Passa a **Implementato** solo con codice e test pertinenti superati. Passa a **Operativo** solo con configurazione, evidenza runtime e collaudo nell'ambiente previsto.
 
 Nessun capitolo o bot può essere dichiarato operativo sulla base della sola documentazione.
+
+
+## 7. Estensione della revisione DD-28…DD-34
+
+La revisione successiva ha approfondito i seguenti aspetti:
+- **DD-28:** mappa delle route realmente osservate in `backend/app/api.py`, dei modelli ORM esistenti e dei gap tra API proposte e implementazione.
+- **DD-29:** contratti operativi, input/output, limiti e test per tutti i dieci bot.
+- **DD-30:** specifica delle schermate Flutter, stati stale/offline/error, flussi di approvazione e test UI.
+- **DD-31:** threat model, confini di fiducia, prompt injection, supply chain, rischi e condizioni di blocco produzione.
+- **DD-32:** runbook di pausa, budget, infrastruttura, backup, database, provider, dipendenze e rilascio.
+- **DD-33:** envelope eventi, comandi, dati monetari, prove, approvazioni, errori e versionamento.
+- **DD-34:** backlog P0-P3 e gate G0-G6 con Definition of Done verificabile.
+
+Questi documenti aumentano la precisione della progettazione ma non modificano da soli il codice e non chiudono i gap. La matrice delle sezioni 3 e 4 rimane la fotografia della prima revisione; ogni requisito deve essere riclassificato soltanto dopo commit applicativo, test e prova CI.
+
+## 8. Priorità aggiornata
+
+1. **P0:** approvazioni acquisto con hash/versione/MFA, riserva capitale atomica, kill switch verificato dai worker, audit/idempotenza.
+2. **P1:** outbox/inbox, modelli opportunità/prove/analisi, prodotti e stock ledger, lifecycle task e contratti eventi.
+3. **P2:** workflow simulati per dieci bot e completamento Flutter.
+4. **P3:** provider, adapter, backup indipendente, monitoring e servizi esterni.
+
+Non abilitare ordini, pagamenti, pubblicazioni o invii reali come scorciatoia per colmare i gap.
