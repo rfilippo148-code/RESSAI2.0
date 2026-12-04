@@ -1,6 +1,6 @@
 # Sicurezza e operatività
 
-Deny-by-default, privilegi minimi, ruoli separati, bot con identità proprie. TLS fuori localhost; segreti in secret manager; rotazione e revoca. Password Argon2id e JWT brevi. Prima della produzione servono onboarding owner, MFA, revoca sessioni, rate limiting, autorizzazioni endpoint e WebSocket autenticati.
+Deny-by-default, privilegi minimi, ruoli separati, bot con identità proprie. TLS fuori localhost; segreti in secret manager; rotazione e revoca. Password Argon2id, JWT da 15 minuti, rate limiting Redis sui tentativi di login, revoca immediata delle sessioni tramite token version e WebSocket autenticato con ricontrollo della sessione. Prima della produzione servono MFA, gestione sicura del bootstrap owner, revisione completa dei ruoli e test di penetrazione.
 
 Allegati: limiti dimensione, MIME, antivirus, sandbox e quarantena. Link e mittenti verificati; mai eseguire contenuti ricevuti. Log senza password, token o dati di pagamento. Audit append-only con hash chain e copia esterna WORM; hash chain nel solo DB non protegge da un amministratore DB.
 
@@ -15,7 +15,7 @@ Simulazione minima 14 giorni; rapporto e approvazione finale prima del reale. Mo
 
 ## Protezione delle operazioni
 - Modalità simulazione come default fail-closed; i connettori esterni non devono poter inviare ordini, pagamenti o email reali durante il test.
-- Ogni approvazione deve essere monouso, a scadenza, legata a parametri e idempotency key; replay e modifiche dei parametri sono rifiutati.
+- Ogni approvazione deve essere monouso, a scadenza, legata a parametri e idempotency key; replay e modifiche dei parametri sono rifiutati. Le operazioni che modificano il capitale (approvazioni, verifica movimenti, riserve e spese previste) condividono un lock transazionale PostgreSQL per evitare gare tra richieste concorrenti.
 - Pausa globale e pausa individuale devono bloccare anche i task già accodati, con cancellazione o quarantena sicura.
 - Retry limitati con backoff, timeout, circuit breaker e dead-letter queue; evitare invii/ordini duplicati.
 - I controlli rischio Controllore sono a livelli: basso prosegue, medio approfondisce, alto blocca; dati essenziali non verificabili sospendono.
@@ -23,3 +23,6 @@ Simulazione minima 14 giorni; rapporto e approvazione finale prima del reale. Mo
 - Monitorare coerenza tra approvazioni, ordini, pagamenti, spedizioni, magazzino e contabilità.
 - Notifiche push soltanto per acquisti da approvare, errori bloccanti, anomalie gravi e incidenti di sicurezza.
 - I log non devono contenere password, token, dati bancari completi o dati di pagamento sensibili.
+
+
+Le richieste di acquisto scadute vengono marcate come expired e registrate nell'audit quando consultate o approvate. L'audit è append-only nel database, con hash chain ordinata da una sequenza generata dal database; per protezione da amministratori DB e ransomware resta necessaria una copia esterna WORM indipendente.

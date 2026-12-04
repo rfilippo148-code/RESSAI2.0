@@ -18,6 +18,7 @@ from redis.asyncio import Redis
 
 router = APIRouter(prefix="/api/v1")
 bearer = HTTPBearer(auto_error=False)
+CAPITAL_LOCK_ID = 731904222
 
 async def current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -169,7 +170,7 @@ async def approve_purchase_request(
     session: AsyncSession = Depends(get_db),
 ):
     # Serialize approvals so concurrent requests cannot spend the same available capital.
-    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": 731904222})
+    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     request = await session.scalar(
         select(PurchaseApproval).where(PurchaseApproval.id == request_id).with_for_update()
     )
@@ -180,6 +181,17 @@ async def approve_purchase_request(
         raise HTTPException(status_code=409, detail="La richiesta non è più in attesa; l'approvazione non è riutilizzabile.")
     if request.expires_at <= now:
         request.status = "expired"
+        await record_audit_event(
+            session,
+            actor_type="system",
+            actor_id="purchase-expiry-check",
+            action="purchase_request.expired",
+            resource_type="purchase_request",
+            resource_id=request.id,
+            outcome="expired",
+            details={"vendor": request.vendor, "product_reference": request.product_reference},
+            correlation_id=request.idempotency_key,
+        )
         await session.commit()
         raise HTTPException(status_code=409, detail="La richiesta è scaduta e deve essere presentata nuovamente.")
     position = await load_capital_position(session)
@@ -287,6 +299,7 @@ async def verify_financial_transaction(
         .where(FinancialTransaction.id == transaction_id)
         .with_for_update()
     )
+    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     if transaction is None:
         raise HTTPException(status_code=404, detail="Movimento non trovato.")
     if transaction.verified:
@@ -333,6 +346,7 @@ async def update_financial_reserve(
 ):
     if category not in {"tax", "safety", "growth"}:
         raise HTTPException(status_code=404, detail="Categoria di riserva non riconosciuta.")
+    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     reserve = await session.scalar(
         select(FinancialReserve).where(FinancialReserve.category == category).with_for_update()
     )
@@ -376,6 +390,7 @@ async def create_planned_expense(
     owner: User = Depends(owner_user),
     session: AsyncSession = Depends(get_db),
 ):
+    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
     expense = PlannedExpense(
         id=str(uuid.uuid4()),
         description=payload.description,
@@ -478,7 +493,26 @@ async def list_purchase_requests(
     _: User = Depends(owner_user),
     session: AsyncSession = Depends(get_db),
 ):
-    rows = await session.scalars(
+    rows = list(await session.scalars(
         select(PurchaseApproval).order_by(PurchaseApproval.created_at.desc()).limit(100)
-    )
-    return list(rows)
+    ))
+    now = datetime.now(timezone.utc)
+    changed = False
+    for request in rows:
+        if request.status == "pending" and request.expires_at <= now:
+            request.status = "expired"
+            changed = True
+            await record_audit_event(
+                session,
+                actor_type="system",
+                actor_id="purchase-expiry-check",
+                action="purchase_request.expired",
+                resource_type="purchase_request",
+                resource_id=request.id,
+                outcome="expired",
+                details={"vendor": request.vendor, "product_reference": request.product_reference},
+                correlation_id=request.idempotency_key,
+            )
+    if changed:
+        await session.commit()
+    return rows

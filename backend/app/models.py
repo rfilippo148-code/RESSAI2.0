@@ -8,6 +8,7 @@ from app.db import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("token_version >= 0", name="ck_user_token_version_nonnegative"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(512), nullable=False)
@@ -28,6 +29,10 @@ class Bot(Base):
 
 class Budget(Base):
     __tablename__ = "budgets"
+    __table_args__ = (
+        CheckConstraint("limit_eur >= 0", name="ck_budget_limit_nonnegative"),
+        CheckConstraint("spent_eur >= 0", name="ck_budget_spent_nonnegative"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     category: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     limit_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -87,6 +92,14 @@ class PlannedExpense(Base):
 
 class PurchaseApproval(Base):
     __tablename__ = "purchase_approvals"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_purchase_quantity_positive"),
+        CheckConstraint("amount_eur > 0", name="ck_purchase_amount_positive"),
+        CheckConstraint("currency = 'EUR'", name="ck_purchase_currency_eur"),
+        CheckConstraint("status IN ('pending', 'approved', 'rejected', 'expired')",
+                        name="ck_purchase_status_valid"),
+        Index("ix_purchase_status_expiry", "status", "expires_at"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     description: Mapped[str] = mapped_column(String(500), nullable=False)
     vendor: Mapped[str] = mapped_column(String(200), nullable=False)
