@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -59,7 +60,15 @@ class RessaiEventStream {
       _subscription = channel.stream.listen(
         (event) {
           if (event is String && event.isNotEmpty) {
-            onEvent(event);
+            try {
+              final decoded = jsonDecode(event);
+              if (decoded is Map<String, dynamic> && decoded['type'] == 'pong') {
+                return;
+              }
+              onEvent(decoded);
+            } on FormatException {
+              onEvent(event);
+            }
           }
         },
         onError: (Object error) => _scheduleReconnect(),
@@ -75,8 +84,8 @@ class RessaiEventStream {
     if (_disposed || (_reconnect?.isActive ?? false)) return;
     _heartbeat?.cancel();
     _heartbeat = null;
-    _attempt = (_attempt + 1).clamp(1, 6);
-    final seconds = (1 << _attempt).clamp(2, 60);
+    _attempt = (_attempt + 1).clamp(1, 6).toInt();
+    final seconds = (1 << _attempt).clamp(2, 60).toInt();
     _reconnect = Timer(Duration(seconds: seconds), () {
       unawaited(_connect());
     });
