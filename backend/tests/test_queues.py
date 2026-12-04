@@ -26,3 +26,15 @@ def test_celery_declares_independent_named_queues():
 
     configured = {queue.name for queue in celery_app.conf.task_queues}
     assert configured == {"ressai.control", *ALL_BOT_QUEUES}
+
+
+def test_audit_hash_is_deterministic_and_sensitive_to_payload():
+    from app.audit import compute_event_hash
+
+    first = {"action": "purchase.created", "details": {"amount": "10.00"}, "previous_hash": None}
+    same_content_different_order = {
+        "previous_hash": None, "details": {"amount": "10.00"}, "action": "purchase.created"
+    }
+    changed = {"action": "purchase.created", "details": {"amount": "11.00"}, "previous_hash": None}
+    assert compute_event_hash(first) == compute_event_hash(same_content_different_order)
+    assert compute_event_hash(first) != compute_event_hash(changed)
