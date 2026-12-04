@@ -70,3 +70,8 @@ Per attivare il monitoraggio locale su host Linux, avviare anche `docker-compose
 ## Alertmanager e notifiche di sistema
 
 Prima di avviare il profilo monitoring, crea un token casuale condiviso tra Alertmanager e API. Dalla cartella principale del repository esegui: mkdir -p .secrets; openssl rand -hex 32 > .secrets/alertmanager_webhook_token; chmod 600 .secrets/alertmanager_webhook_token. Il file è escluso da Git e viene montato come secret Docker; non copiarlo in chat e non inserirlo nel repository. La variabile ALERTMANAGER_WEBHOOK_SECRET_FILE nel file .env deve indicare il percorso locale del file. Il compose monta il secret nell'API e in Alertmanager. Prometheus carica le regole per indisponibilità API/exporter, spazio disco, arretrato code, errori HTTP 5xx e latenza; Alertmanager inoltra gli stati firing e resolved all'endpoint autenticato RESSAI. L'interfaccia Alertmanager è raggiungibile solo in locale su http://127.0.0.1:9093.
+
+
+## Controllo bot e avvisi nell'app
+
+Il proprietario può abilitare o disabilitare singolarmente i bot con `PUT /api/v1/bots/{bot_code}/enabled`. La modifica è registrata nell'audit e notificata in tempo reale; abilita soltanto il bot nel registro, non avvia task aziendali né autorizza azioni esterne. I task Celery restano simulazioni di scaffolding fino all'implementazione dei workflow. La schermata Operazioni dell'app legge gli avvisi di sistema da `GET /api/v1/system/alerts` e permette di prendere in carico gli avvisi attivi con `POST /api/v1/system/alerts/{alert_id}/acknowledge`.
