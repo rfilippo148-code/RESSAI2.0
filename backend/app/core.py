@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     infra_monthly_budget_eur: float = Field(default=20, ge=0)
     commercial_initial_capital_eur: float = Field(default=500, ge=0)
     simulation_days: int = Field(default=14, ge=14)
+    bootstrap_owner_email: str | None = None
+    bootstrap_owner_password: SecretStr | None = None
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @field_validator("app_secret_key")

@@ -1,0 +1,91 @@
+import uuid
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.db import get_db
+from app.models import Bot, Budget, PurchaseApproval, User
+from app.schemas import LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead
+from app.security import create_access_token, decode_access_token, verify_password
+
+router = APIRouter(prefix="/api/v1")
+bearer = HTTPBearer(auto_error=False)
+
+async def current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    session: AsyncSession = Depends(get_db),
+) -> User:
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Autenticazione richiesta.")
+    try:
+        payload = decode_access_token(credentials.credentials)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Token non valido o scaduto.") from exc
+    user = await session.get(User, payload.get("sub"))
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=401, detail="Utente non attivo.")
+    return user
+
+async def owner_user(user: User = Depends(current_user)) -> User:
+    if user.role != "owner":
+        raise HTTPException(status_code=403, detail="Operazione riservata al proprietario.")
+    return user
+
+@router.post("/auth/login", response_model=TokenResponse, tags=["authentication"])
+async def login(payload: LoginRequest, session: AsyncSession = Depends(get_db)):
+    user = await session.scalar(select(User).where(User.email == payload.email.lower()))
+    if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Credenziali non valide.")
+    return TokenResponse(access_token=create_access_token(user.id))
+
+@router.get("/auth/me", tags=["authentication"])
+async def me(user: User = Depends(current_user)):
+    return {"id": user.id, "email": user.email, "role": user.role}
+
+@router.get("/bots", tags=["bots"])
+async def list_bots(_: User = Depends(current_user), session: AsyncSession = Depends(get_db)):
+    rows = await session.scalars(select(Bot).order_by(Bot.name))
+    return [{"id": b.id, "code": b.code, "name": b.name, "description": b.description,
+             "status": b.status, "enabled": b.enabled} for b in rows]
+
+@router.get("/budgets", tags=["finance"])
+async def list_budgets(_: User = Depends(current_user), session: AsyncSession = Depends(get_db)):
+    rows = await session.scalars(select(Budget).order_by(Budget.category))
+    return [{"category": b.category, "limit_eur": b.limit_eur, "spent_eur": b.spent_eur,
+             "requires_owner_approval": b.requires_owner_approval} for b in rows]
+
+@router.post("/purchase-requests", response_model=PurchaseRequestRead,
+             status_code=status.HTTP_201_CREATED, tags=["purchases"])
+async def create_purchase_request(
+    payload: PurchaseRequestCreate,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    request = PurchaseApproval(
+        id=str(uuid.uuid4()), description=payload.description, amount_eur=payload.amount_eur,
+        status="pending", requested_by=user.id,
+    )
+    session.add(request)
+    await session.commit()
+    await session.refresh(request)
+    return request
+
+@router.post("/purchase-requests/{request_id}/approve", response_model=PurchaseRequestRead, tags=["purchases"])
+async def approve_purchase_request(
+    request_id: str,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    request = await session.get(PurchaseApproval, request_id)
+    if request is None:
+        raise HTTPException(status_code=404, detail="Richiesta non trovata.")
+    if request.status != "pending":
+        raise HTTPException(status_code=409, detail="La richiesta non è più in attesa; l'approvazione non è riutilizzabile.")
+    request.status = "approved"
+    request.approved_by = owner.id
+    request.approved_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(request)
+    # This records approval only. It never submits an order or triggers a payment.
+    return request

@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from app.core import settings
 from app.db import SessionLocal, close_db
+from app.api import router
+from app import models  # noqa: F401
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -17,6 +19,7 @@ app = FastAPI(title="RESSAI API", version="0.1.0",
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
     allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"])
+app.include_router(router)
 
 @app.get("/")
 async def root():
