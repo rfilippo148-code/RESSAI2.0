@@ -48,3 +48,10 @@ jobs:
       - run: python -m app.cli
       - run: python -m app.cli
       - run: pytest -q
+
+  compose-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose -f docker-compose.yml -f docker-compose.app.yml -f docker-compose.monitoring.yml --profile application --profile monitoring config --quiet
