@@ -1,14 +1,46 @@
 # Sviluppo locale
 
-Requisiti: Python 3.12+, Docker Compose, Flutter stable.
+Requisiti: Python 3.12+, Docker Compose e Flutter stable.
 
-1. Copiare .env.example in .env e impostare APP_SECRET_KEY casuale di almeno 32 caratteri.
-2. Avviare docker compose up -d db redis solo in locale; cambiare password prima di usare dati reali.
-3. Da backend/: creare virtualenv e installare pip install -r requirements.txt. Per creare il primo proprietario, impostare BOOTSTRAP_OWNER_EMAIL e BOOTSTRAP_OWNER_PASSWORD nel file .env (password casuale, lunga e non riutilizzata) prima del seed.
-4. Da backend/: alembic upgrade head per creare lo schema.
-5. Da backend/: python -m app.cli per registrare i dieci bot disattivati e i due limiti di budget.
-6. Da backend/: avviare API con uvicorn app.main:app --reload.
-7. Worker separato per ciascun bot: celery -A app.celery_app:celery_app worker -Q bot.vendite -n vendite@%h (sostituire la coda con quella del bot da avviare). I task attuali sono soltanto un involucro di simulazione e non eseguono operazioni aziendali reali.
-8. Test: pytest -q; controlli statici: ruff check --select F app tests.
+## Avvio backend e worker in ambiente locale
 
-È presente un primo login email/password con token breve e API protette per consultazione bot/budget e richiesta/approvazione amministrativa. Non sono ancora implementati MFA, rate limiting, revoca sessioni e audit operativo completo. Restano da completare worker, WebSocket applicativo, provider AI, integrazioni marketplace/email/pagamenti e deploy. Non considerare questi componenti disponibili o sicuri per produzione. Non esporre l'API pubblicamente finché autenticazione, autorizzazioni, TLS, rate limit e hardening non sono completati.
+1. Copiare `.env.example` in `.env`. Impostare `APP_SECRET_KEY` con un valore casuale di almeno 32 caratteri e sostituire le password locali di PostgreSQL e Redis. I valori di esempio sono esclusivamente per test locali.
+2. Avviare database, Redis e API:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.app.yml --profile application up -d db redis api
+   ```
+3. Applicare le migrazioni:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.app.yml run --rm api alembic upgrade head
+   ```
+4. Creare il primo proprietario: impostare `BOOTSTRAP_OWNER_EMAIL` e `BOOTSTRAP_OWNER_PASSWORD` nel file `.env`, quindi eseguire:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.app.yml run --rm api python -m app.cli
+   ```
+   Usare una password casuale, lunga e non riutilizzata. Non inviare credenziali in chat e non inserirle nel repository.
+5. Avviare i dieci worker isolati:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.app.yml --profile application --profile workers up -d
+   ```
+6. API locale: `http://127.0.0.1:8000`. La documentazione API è disponibile soltanto fuori dalla modalità production.
+
+## Flutter
+
+Da `app/` eseguire `flutter pub get`, poi `flutter analyze` e `flutter test`.
+
+## Test backend
+
+Da `backend/`:
+```bash
+pip install -r requirements.txt
+pytest -q
+ruff check --select F app tests
+```
+
+## Limiti attuali
+
+I dieci worker e le code indipendenti sono predisposti, ma i task sono ancora scaffolding di simulazione: non eseguono flussi aziendali reali. L'API ha un primo login email/password, consultazione protetta di bot e budget e richieste di approvazione acquisto circoscritte, con scadenza, idempotenza e audit. L'approvazione registra il consenso ma non invia ordini né pagamenti.
+
+Non sono ancora implementati MFA, rate limiting, revoca sessioni, WebSocket applicativo autenticato, orchestrazione completa dei bot, provider AI, connettori marketplace/banca/email/spedizioni/pagamenti, backup cloud automatizzati, deploy UE e collaudo di ripristino. Non esporre l'API pubblicamente e non usare dati reali finché hardening, integrazioni, verifiche legali e test end-to-end non saranno completati.
+
+Il file `docker-compose.app.yml` è una configurazione di sviluppo e non un deployment di produzione: in produzione servono secret manager, TLS, policy di rete, backup esterni cifrati, monitoraggio, gestione degli accessi e verifica della residenza UE per ogni fornitore e subfornitore.
