@@ -12,6 +12,11 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
+class BotEnabledUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
+
+
 class PurchaseRequestCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     description: str = Field(min_length=5, max_length=500)
