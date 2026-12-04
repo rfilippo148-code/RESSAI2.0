@@ -116,3 +116,22 @@ class AuditEvent(Base):
     previous_hash: Mapped[str | None] = mapped_column(String(64))
     event_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BudgetUsage(Base):
+    __tablename__ = "budget_usage"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_budget_usage_idempotency"),
+        CheckConstraint("amount_eur > 0", name="ck_budget_usage_amount_positive"),
+        CheckConstraint("category IN ('ai_monthly', 'infrastructure_monthly')", name="ck_budget_usage_category"),
+        Index("ix_budget_usage_period_category", "period", "category"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    bot_code: Mapped[str | None] = mapped_column(String(40))
+    provider: Mapped[str] = mapped_column(String(100), nullable=False)
+    amount_eur: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    usage_units: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -107,3 +107,49 @@ async def test_seeded_financial_position_starts_at_commercial_capital():
         position = await load_capital_position(session)
     assert position["initial_capital_eur"] == Decimal("500.00")
     assert position["available_eur"] == Decimal("500.00")
+
+
+def test_finance_import_schema_forbids_unverified_status_override():
+    from datetime import datetime, timezone
+    from pydantic import ValidationError
+    from app.schemas import FinanceTransactionCreate
+
+    payload = FinanceTransactionCreate(
+        source_type="manual",
+        direction="expense",
+        amount_eur="42.50",
+        description="Spesa da verificare",
+        occurred_at=datetime.now(timezone.utc),
+    )
+    assert payload.amount_eur == 42.50
+    with pytest.raises(ValidationError):
+        FinanceTransactionCreate(
+            source_type="manual",
+            direction="expense",
+            amount_eur="42.50",
+            description="Spesa da verificare",
+            occurred_at=datetime.now(timezone.utc),
+            verified=True,
+            business_related=True,
+        )
+
+def test_budget_usage_rejects_unknown_categories_and_zero_cost():
+    from decimal import Decimal
+    from app.budget import record_budget_usage
+    import asyncio
+
+    async def invalid_category():
+        await record_budget_usage(
+            None, category="commercial_capital", amount_eur=Decimal("1"),
+            provider="test", idempotency_key="test-key-00000001"
+        )
+    with pytest.raises(ValueError):
+        asyncio.run(invalid_category())
+
+    async def zero_cost():
+        await record_budget_usage(
+            None, category="ai_monthly", amount_eur=Decimal("0"),
+            provider="test", idempotency_key="test-key-00000002"
+        )
+    with pytest.raises(ValueError):
+        asyncio.run(zero_cost())
