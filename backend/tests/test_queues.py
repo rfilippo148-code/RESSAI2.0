@@ -19,3 +19,10 @@ def test_unknown_bot_is_rejected():
 def test_empty_correlation_id_is_rejected():
     with pytest.raises(ValueError):
         _simulation_only("CERCATORE", "")
+
+
+def test_celery_declares_independent_named_queues():
+    from app.celery_app import celery_app
+
+    configured = {queue.name for queue in celery_app.conf.task_queues}
+    assert configured == {"ressai.control", *ALL_BOT_QUEUES}
