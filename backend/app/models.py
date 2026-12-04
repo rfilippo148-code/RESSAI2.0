@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, JSON, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Identity, Index, JSON, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
 
@@ -104,8 +104,12 @@ class PurchaseApproval(Base):
 
 class AuditEvent(Base):
     __tablename__ = "audit_events"
-    __table_args__ = (Index("ix_audit_created_at", "created_at"),)
+    __table_args__ = (
+        Index("ix_audit_created_at", "created_at"),
+        UniqueConstraint("sequence_id", name="uq_audit_events_sequence_id"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    sequence_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), nullable=False)
     actor_type: Mapped[str] = mapped_column(String(20), nullable=False)
     actor_id: Mapped[str] = mapped_column(String(100), nullable=False)
     action: Mapped[str] = mapped_column(String(100), nullable=False)

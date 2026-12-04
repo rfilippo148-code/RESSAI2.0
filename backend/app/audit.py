@@ -27,7 +27,7 @@ async def record_audit_event(
     await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": _ADVISORY_LOCK_ID})
     previous_hash = await session.scalar(
         select(AuditEvent.event_hash)
-        .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+        .order_by(AuditEvent.sequence_id.desc())
         .limit(1)
     )
     payload = {

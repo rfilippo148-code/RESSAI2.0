@@ -311,3 +311,35 @@ async def test_capital_calculation_ignores_personal_and_unverified_movements():
             reserve.amount_eur = original_reserve
         finally:
             await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_audit_hash_chain_uses_strict_insert_order():
+    from uuid import uuid4
+    from app.audit import record_audit_event
+    from app.db import SessionLocal
+
+    async with SessionLocal() as session:
+        try:
+            first = await record_audit_event(
+                session,
+                actor_type="system",
+                actor_id="test",
+                action="test.first",
+                resource_type="test",
+                resource_id=str(uuid4()),
+                outcome="ok",
+            )
+            second = await record_audit_event(
+                session,
+                actor_type="system",
+                actor_id="test",
+                action="test.second",
+                resource_type="test",
+                resource_id=str(uuid4()),
+                outcome="ok",
+            )
+            assert first.sequence_id < second.sequence_id
+            assert second.previous_hash == first.event_hash
+        finally:
+            await session.rollback()
