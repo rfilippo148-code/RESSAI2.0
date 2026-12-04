@@ -31,12 +31,6 @@ class Settings(BaseSettings):
     def parse_origins(cls, value):
         return [x.strip() for x in value.split(",") if x.strip()] if isinstance(value, str) else value
 
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
-
-settings = get_settings()
-
 
     @model_validator(mode="after")
     def production_requirements(self):
@@ -68,3 +62,10 @@ settings = get_settings()
         ):
             raise ValueError("CORS_ORIGINS in produzione deve contenere soltanto origini HTTPS esplicite.")
         return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+settings = get_settings()
