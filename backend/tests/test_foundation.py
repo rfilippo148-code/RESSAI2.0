@@ -186,3 +186,12 @@ def test_access_token_version_is_required_and_revocable(monkeypatch):
     )
     with pytest.raises(InvalidTokenError):
         decode_access_token(token_without_version)
+
+
+def test_login_rate_limit_key_does_not_expose_identity():
+    from app.rate_limit import login_rate_limit_key
+
+    key = login_rate_limit_key("owner@example.com:127.0.0.1")
+    assert key.startswith("ressai:auth:login:")
+    assert "owner@example.com" not in key
+    assert "127.0.0.1" not in key

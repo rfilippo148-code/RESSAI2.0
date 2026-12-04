@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../main.dart';
+import '../app_controller.dart';
 import '../widgets/glass_card.dart';
 
 class DashboardScreen extends StatelessWidget {
