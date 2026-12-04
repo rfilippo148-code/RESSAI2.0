@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.audit import record_audit_event
 from app.finance import load_capital_position
-from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense, BudgetUsage)
+from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense, BudgetUsage, BudgetReservation)
 from app.schemas import (LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate)
 from app.security import create_access_token, decode_access_token, verify_password
 from app.core import settings
@@ -78,13 +78,20 @@ async def list_budgets(_: User = Depends(owner_user), session: AsyncSession = De
         .group_by(BudgetUsage.category)
     )
     spent_by_category = {category: Decimal(amount or 0) for category, amount in usage_rows}
+    reservation_rows = await session.execute(
+        select(BudgetReservation.category, func.coalesce(func.sum(BudgetReservation.estimated_amount_eur), 0))
+        .where(BudgetReservation.period == period, BudgetReservation.status == "reserved")
+        .group_by(BudgetReservation.category)
+    )
+    reserved_by_category = {category: Decimal(amount or 0) for category, amount in reservation_rows}
     return [
         {
             "category": budget.category,
             "period": period,
             "limit_eur": budget.limit_eur,
             "spent_eur": spent_by_category.get(budget.category, Decimal("0")),
-            "remaining_eur": max(Decimal("0"), budget.limit_eur - spent_by_category.get(budget.category, Decimal("0"))),
+            "reserved_eur": reserved_by_category.get(budget.category, Decimal("0")),
+            "remaining_eur": max(Decimal("0"), budget.limit_eur - spent_by_category.get(budget.category, Decimal("0")) - reserved_by_category.get(budget.category, Decimal("0"))),
             "requires_owner_approval": budget.requires_owner_approval,
         }
         for budget in rows

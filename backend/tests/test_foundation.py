@@ -381,3 +381,73 @@ def test_production_settings_accept_only_tls_backends_and_explicit_origins():
         cors_origins=["https://app.example"],
     )
     assert config.app_env == "production"
+
+
+@pytest.mark.asyncio
+async def test_budget_reservation_blocks_parallel_overspend_and_settles_actual_cost():
+    from decimal import Decimal
+    from uuid import uuid4
+    from app.budget import (
+        BudgetLimitExceeded, reserve_budget, settle_budget_reservation,
+        release_budget_reservation,
+    )
+    from app.db import SessionLocal
+
+    async with SessionLocal() as session:
+        try:
+            key = str(uuid4())
+            reservation = await reserve_budget(
+                session,
+                category="ai_monthly",
+                estimated_amount_eur=Decimal("10.00"),
+                provider="test-provider",
+                bot_code="ANALISTA",
+                idempotency_key=key,
+            )
+            repeated = await reserve_budget(
+                session,
+                category="ai_monthly",
+                estimated_amount_eur=Decimal("10.00"),
+                provider="test-provider",
+                bot_code="ANALISTA",
+                idempotency_key=key,
+            )
+            assert repeated.id == reservation.id
+            with pytest.raises(BudgetLimitExceeded):
+                await reserve_budget(
+                    session,
+                    category="ai_monthly",
+                    estimated_amount_eur=Decimal("21.00"),
+                    provider="test-provider",
+                    bot_code="CERCATORE",
+                    idempotency_key=str(uuid4()),
+                )
+            settled = await settle_budget_reservation(
+                session,
+                reservation_id=reservation.id,
+                actual_amount_eur=Decimal("4.25"),
+                usage_units=Decimal("1000"),
+            )
+            assert settled.status == "settled"
+            assert settled.actual_amount_eur == Decimal("4.25")
+            with pytest.raises(BudgetLimitExceeded):
+                await reserve_budget(
+                    session,
+                    category="ai_monthly",
+                    estimated_amount_eur=Decimal("26.00"),
+                    provider="test-provider",
+                    bot_code="ANALISTA",
+                    idempotency_key=str(uuid4()),
+                )
+            second = await reserve_budget(
+                session,
+                category="ai_monthly",
+                estimated_amount_eur=Decimal("5.00"),
+                provider="test-provider",
+                bot_code="ANALISTA",
+                idempotency_key=str(uuid4()),
+            )
+            released = await release_budget_reservation(session, reservation_id=second.id)
+            assert released.status == "released"
+        finally:
+            await session.rollback()

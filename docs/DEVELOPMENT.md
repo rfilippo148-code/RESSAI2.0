@@ -56,3 +56,8 @@ Il file `docker-compose.app.yml` è una configurazione di sviluppo e non un depl
 
 
 L'app Flutter usa REST per login, dashboard, budget, capitale e richieste di acquisto. Il canale WebSocket autenticato riceve eventi utente e aggiorna la dashboard; invia heartbeat periodici e tenta la riconnessione con backoff. Il backend ricontrolla scadenza e revoca della sessione sugli heartbeat e almeno ogni 45 secondi.
+
+
+## Prenotazione preventiva del budget
+
+Prima di una chiamata AI o di un servizio tecnico a pagamento, il futuro gateway deve prenotare il costo massimo stimato con `reserve_budget`. Le prenotazioni attive riducono immediatamente il residuo disponibile e impediscono che dieci bot consumino contemporaneamente lo stesso margine. Al termine, `settle_budget_reservation` sostituisce la stima con il costo effettivo; se la spesa supera la stima, l'evento viene registrato come `overrun` e ulteriori prenotazioni vengono bloccate dal limite. Le operazioni fallite rilasciano la prenotazione. Il gateway/provider AI non è ancora collegato: il meccanismo è predisposto e testato, ma non genera chiamate o costi.

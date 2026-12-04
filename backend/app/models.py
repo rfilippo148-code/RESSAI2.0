@@ -153,3 +153,29 @@ class BudgetUsage(Base):
     usage_units: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BudgetReservation(Base):
+    __tablename__ = "budget_reservations"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_budget_reservation_idempotency"),
+        CheckConstraint("estimated_amount_eur > 0", name="ck_budget_reservation_estimate_positive"),
+        CheckConstraint("actual_amount_eur IS NULL OR actual_amount_eur >= 0",
+                        name="ck_budget_reservation_actual_nonnegative"),
+        CheckConstraint("category IN ('ai_monthly', 'infrastructure_monthly')",
+                        name="ck_budget_reservation_category"),
+        CheckConstraint("status IN ('reserved', 'settled', 'released', 'overrun')",
+                        name="ck_budget_reservation_status"),
+        Index("ix_budget_reservation_period_status", "period", "category", "status"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    bot_code: Mapped[str | None] = mapped_column(String(40))
+    provider: Mapped[str] = mapped_column(String(100), nullable=False)
+    estimated_amount_eur: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    actual_amount_eur: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="reserved")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
