@@ -166,7 +166,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 12),
             for (final bot in controller.bots)
               Padding(padding: const EdgeInsets.only(bottom: 10),
-                child: GlassCard(child: _BotRow(bot: bot, showDescription: true))),
+                child: GlassCard(child: _BotRow(
+                  bot: bot,
+                  showDescription: true,
+                  onToggle: (enabled) => controller.setBotEnabled(
+                    bot['code'].toString(), enabled,
+                  ),
+                ))),
             if (controller.bots.isEmpty)
               const GlassCard(child: Text('Nessuna configurazione bot ricevuta dal server.')),
           ],
@@ -473,9 +479,10 @@ class _BudgetCard extends StatelessWidget {
 }
 
 class _BotRow extends StatelessWidget {
-  const _BotRow({required this.bot, this.showDescription = false});
+  const _BotRow({required this.bot, this.showDescription = false, this.onToggle});
   final dynamic bot;
   final bool showDescription;
+  final ValueChanged<bool>? onToggle;
   @override
   Widget build(BuildContext context) {
     final enabled = bot is Map && bot['enabled'] == true;
@@ -488,15 +495,17 @@ class _BotRow extends StatelessWidget {
       subtitle: Text(showDescription && description != null ? '$status · $description' : status,
         maxLines: showDescription ? 4 : 1, overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 11)),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: enabled ? const Color(0xFFE5F3EC) : const Color(0xFFEEF1F5),
-          borderRadius: BorderRadius.circular(20)),
-        child: Text(enabled ? 'Attivo' : 'Inattivo',
-          style: TextStyle(fontSize: 11,
-            color: enabled ? const Color(0xFF35745B) : const Color(0xFF64748B))),
-      ),
+      trailing: onToggle != null
+          ? Switch(value: enabled, onChanged: onToggle)
+          : Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: enabled ? const Color(0xFFE5F3EC) : const Color(0xFFEEF1F5),
+                borderRadius: BorderRadius.circular(20)),
+              child: Text(enabled ? 'Attivo' : 'Inattivo',
+                style: TextStyle(fontSize: 11,
+                  color: enabled ? const Color(0xFF35745B) : const Color(0xFF64748B))),
+            ),
     );
   }
 }
