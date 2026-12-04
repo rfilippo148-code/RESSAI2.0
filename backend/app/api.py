@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
@@ -62,9 +62,33 @@ async def create_purchase_request(
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_db),
 ):
+    existing = await session.scalar(
+        select(PurchaseApproval).where(PurchaseApproval.idempotency_key == payload.idempotency_key)
+    )
+    if existing is not None:
+        same_request = (
+            existing.requested_by == user.id
+            and existing.vendor == payload.vendor
+            and existing.product_reference == payload.product_reference
+            and existing.quantity == payload.quantity
+            and existing.amount_eur == payload.amount_eur
+            and existing.currency == payload.currency
+        )
+        if not same_request:
+            raise HTTPException(status_code=409, detail="Chiave idempotenza già usata per una richiesta diversa.")
+        return existing
     request = PurchaseApproval(
-        id=str(uuid.uuid4()), description=payload.description, amount_eur=payload.amount_eur,
-        status="pending", requested_by=user.id,
+        id=str(uuid.uuid4()),
+        description=payload.description,
+        vendor=payload.vendor,
+        product_reference=payload.product_reference,
+        quantity=payload.quantity,
+        amount_eur=payload.amount_eur,
+        currency=payload.currency,
+        idempotency_key=payload.idempotency_key,
+        status="pending",
+        requested_by=user.id,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
     )
     session.add(request)
     await session.commit()
@@ -77,14 +101,21 @@ async def approve_purchase_request(
     owner: User = Depends(owner_user),
     session: AsyncSession = Depends(get_db),
 ):
-    request = await session.get(PurchaseApproval, request_id)
+    request = await session.scalar(
+        select(PurchaseApproval).where(PurchaseApproval.id == request_id).with_for_update()
+    )
     if request is None:
         raise HTTPException(status_code=404, detail="Richiesta non trovata.")
+    now = datetime.now(timezone.utc)
     if request.status != "pending":
         raise HTTPException(status_code=409, detail="La richiesta non è più in attesa; l'approvazione non è riutilizzabile.")
+    if request.expires_at <= now:
+        request.status = "expired"
+        await session.commit()
+        raise HTTPException(status_code=409, detail="La richiesta è scaduta e deve essere presentata nuovamente.")
     request.status = "approved"
     request.approved_by = owner.id
-    request.approved_at = datetime.now(timezone.utc)
+    request.approved_at = now
     await session.commit()
     await session.refresh(request)
     # This records approval only. It never submits an order or triggers a payment.
