@@ -216,9 +216,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       );
 
-  Widget _operationsPage() => ListView(
+  Widget _operationsPage() => RefreshIndicator(
+        onRefresh: controller.refreshDashboard,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-        children: const [
+        children: [
+          const Text('Avvisi del sistema', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          if (controller.systemAlerts.isEmpty)
+            const GlassCard(child: Text('Nessun avviso registrato.')),
+          for (final alert in controller.systemAlerts)
+            _SystemAlertCard(
+              alert: alert as Map,
+              onAcknowledge: alert['status'] == 'firing'
+                  ? () => controller.acknowledgeAlert(alert['id'].toString()) : null,
+            ),
           GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.storefront_outlined, size: 28, color: Color(0xFF526B91)),
             SizedBox(height: 10),
@@ -237,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF64748B))),
           ])),
         ],
-      );
+      ));
 
   Widget _capitalCard() {
     final capital = controller.capital;
