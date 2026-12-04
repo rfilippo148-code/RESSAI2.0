@@ -170,3 +170,11 @@ async def approve_purchase_request(
     await session.refresh(request)
     # This records approval only. It never submits an order or triggers a payment.
     return request
+
+
+from fastapi import WebSocket
+from app.websocket import stream_user_events
+
+@router.websocket("/ws")
+async def websocket_events(websocket: WebSocket) -> None:
+    await stream_user_events(websocket)
