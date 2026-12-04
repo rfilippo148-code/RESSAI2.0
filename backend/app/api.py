@@ -3,13 +3,13 @@ from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.audit import record_audit_event
 from app.finance import load_capital_position
-from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense)
+from app.models import (Bot, Budget, PurchaseApproval, User, FinancialTransaction, FinancialReserve, PlannedExpense, BudgetUsage)
 from app.schemas import (LoginRequest, TokenResponse, PurchaseRequestCreate, PurchaseRequestRead, FinanceTransactionCreate, FinanceTransactionRead, FinanceTransactionVerify, ReserveUpdate, PlannedExpenseCreate)
 from app.security import create_access_token, decode_access_token, verify_password
 
@@ -55,9 +55,25 @@ async def list_bots(_: User = Depends(current_user), session: AsyncSession = Dep
 
 @router.get("/budgets", tags=["finance"])
 async def list_budgets(_: User = Depends(owner_user), session: AsyncSession = Depends(get_db)):
-    rows = await session.scalars(select(Budget).order_by(Budget.category))
-    return [{"category": b.category, "limit_eur": b.limit_eur, "spent_eur": b.spent_eur,
-             "requires_owner_approval": b.requires_owner_approval} for b in rows]
+    rows = list(await session.scalars(select(Budget).order_by(Budget.category)))
+    period = datetime.now(timezone.utc).strftime("%Y-%m")
+    usage_rows = await session.execute(
+        select(BudgetUsage.category, func.coalesce(func.sum(BudgetUsage.amount_eur), 0))
+        .where(BudgetUsage.period == period)
+        .group_by(BudgetUsage.category)
+    )
+    spent_by_category = {category: Decimal(amount or 0) for category, amount in usage_rows}
+    return [
+        {
+            "category": budget.category,
+            "period": period,
+            "limit_eur": budget.limit_eur,
+            "spent_eur": spent_by_category.get(budget.category, Decimal("0")),
+            "remaining_eur": max(Decimal("0"), budget.limit_eur - spent_by_category.get(budget.category, Decimal("0"))),
+            "requires_owner_approval": budget.requires_owner_approval,
+        }
+        for budget in rows
+    ]
 
 @router.post("/purchase-requests", response_model=PurchaseRequestRead,
              status_code=status.HTTP_201_CREATED, tags=["purchases"])
@@ -368,3 +384,56 @@ async def create_planned_expense(
     await session.refresh(expense)
     return {"id": expense.id, "description": expense.description, "amount_eur": expense.amount_eur,
             "due_at": expense.due_at, "status": expense.status}
+
+
+@router.get("/budgets/usage-by-bot", tags=["finance"])
+async def budget_usage_by_bot(
+    _: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    period = datetime.now(timezone.utc).strftime("%Y-%m")
+    rows = await session.execute(
+        select(
+            BudgetUsage.category,
+            BudgetUsage.bot_code,
+            func.coalesce(func.sum(BudgetUsage.amount_eur), 0),
+        )
+        .where(BudgetUsage.period == period, BudgetUsage.category == "ai_monthly")
+        .group_by(BudgetUsage.category, BudgetUsage.bot_code)
+        .order_by(BudgetUsage.bot_code)
+    )
+    return [
+        {"category": category, "bot_code": bot_code, "period": period, "spent_eur": amount}
+        for category, bot_code, amount in rows
+    ]
+
+
+@router.post("/purchase-requests/{request_id}/reject", response_model=PurchaseRequestRead, tags=["purchases"])
+async def reject_purchase_request(
+    request_id: str,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    request = await session.scalar(
+        select(PurchaseApproval).where(PurchaseApproval.id == request_id).with_for_update()
+    )
+    if request is None:
+        raise HTTPException(status_code=404, detail="Richiesta non trovata.")
+    if request.status != "pending":
+        raise HTTPException(status_code=409, detail="La richiesta non è più in attesa.")
+    request.status = "rejected"
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="purchase_request.rejected",
+        resource_type="purchase_request",
+        resource_id=request.id,
+        outcome="rejected",
+        details={"vendor": request.vendor, "product_reference": request.product_reference,
+                 "amount_eur": str(request.amount_eur)},
+        correlation_id=request.idempotency_key,
+    )
+    await session.commit()
+    await session.refresh(request)
+    return request
