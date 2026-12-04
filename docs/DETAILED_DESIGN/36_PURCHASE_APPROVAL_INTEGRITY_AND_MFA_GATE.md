@@ -23,3 +23,8 @@ Test unitari verificano stabilità canonica, sensibilità alle variazioni dei pa
 ## Collegamento Flutter
 
 Il client inoltra l'hash ricevuto dal backend tramite header `X-Approval-Hash`; non lo ricalcola. Se la risposta non contiene un hash SHA-256 valido, l'app impedisce il tap di approvazione, mostra un avviso e ricarica la richiesta. L'errore del backend (incluso il blocco MFA in produzione) viene mostrato all'utente senza simulare successo.
+
+
+## Revoca di un'autorizzazione
+
+È stato aggiunto lo stato `cancelled` e l'endpoint Owner per revocare un'autorizzazione approvata. Il lock del capitale serializza la revoca con le altre operazioni economiche; la richiesta cancellata non viene più sottratta dal capitale libero. La funzione è valida nell'implementazione attuale perché l'approvazione non crea ordini né pagamenti. Quando sarà introdotto un ordine esterno, la revoca dovrà essere impedita o trasformata in una procedura di annullamento specifica del provider.

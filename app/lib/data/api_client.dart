@@ -85,6 +85,14 @@ class ApiClient {
     _decode(response);
   }
 
+  Future<void> cancelApprovedPurchaseRequest(String requestId) async {
+    final response = await _client.post(
+      _uri('/purchase-requests/$requestId/cancel'),
+      headers: await _authHeaders(),
+    );
+    _decode(response);
+  }
+
   Future<void> rejectPurchaseRequest(String requestId) async {
     final response = await _client.post(
       _uri('/purchase-requests/$requestId/reject'),

@@ -129,6 +129,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   request: item as Map,
                   onApprove: () => _confirmPurchase(item as Map, true),
                   onReject: () => _confirmPurchase(item as Map, false),
+                  onCancel: item['status'] == 'approved'
+                      ? () => _confirmCancelPurchase(item as Map) : null,
                 ),
           ],
           if (_showBotsOnHome) ...[
@@ -215,6 +217,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ? () => _confirmPurchase(item as Map, true) : null,
                   onReject: item['status'] == 'pending'
                       ? () => _confirmPurchase(item as Map, false) : null,
+                  onCancel: item['status'] == 'approved'
+                      ? () => _confirmCancelPurchase(item as Map) : null,
                 )),
             if (controller.purchaseRequests.isEmpty)
               const GlassCard(child: Text('Nessuna richiesta d’acquisto registrata.')),
@@ -377,6 +381,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 }
+  Future<void> _confirmCancelPurchase(Map request) async {
+    final id = request['id']?.toString();
+    if (id == null) return;
+    final product = request['product_reference']?.toString() ?? 'Prodotto';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Revocare l’autorizzazione?'),
+        content: Text('Vuoi revocare l’autorizzazione per $product? Il capitale riservato tornerà disponibile. Nessun ordine o pagamento è stato eseguito.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Mantieni')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Revoca autorizzazione')),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await controller.cancelApprovedPurchase(id);
+    }
+  }
+
+
 class _SystemAlertCard extends StatelessWidget {
   const _SystemAlertCard({required this.alert, required this.onAcknowledge});
   final Map alert;
@@ -517,10 +542,11 @@ class _BotRow extends StatelessWidget {
 }
 
 class _PurchaseCard extends StatelessWidget {
-  const _PurchaseCard({required this.request, required this.onApprove, required this.onReject});
+  const _PurchaseCard({required this.request, required this.onApprove, required this.onReject, this.onCancel});
   final Map request;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+  final VoidCallback? onCancel;
   @override
   Widget build(BuildContext context) {
     final pending = request['status'] == 'pending';
@@ -551,6 +577,20 @@ class _PurchaseCard extends StatelessWidget {
           const SizedBox(height: 6),
           const Text('L’approvazione riserva il capitale ma non invia ordini né pagamenti.',
             style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+        ],
+        if (!pending && request['status'] == 'approved' && onCancel != null) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.tonal(
+              onPressed: onCancel,
+              child: const Text('Revoca autorizzazione'),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text('La revoca libera il capitale: nessun ordine è stato eseguito.',
+            style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+        ],
         ],
       ])),
     );

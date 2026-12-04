@@ -506,6 +506,44 @@ async def budget_usage_by_bot(
     ]
 
 
+@router.post("/purchase-requests/{request_id}/cancel", response_model=PurchaseRequestRead, tags=["purchases"])
+async def cancel_approved_purchase_request(
+    request_id: str,
+    owner: User = Depends(owner_user),
+    session: AsyncSession = Depends(get_db),
+):
+    # The current system records authorization only; it never creates an external order.
+    await session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": CAPITAL_LOCK_ID})
+    request = await session.scalar(
+        select(PurchaseApproval).where(PurchaseApproval.id == request_id).with_for_update()
+    )
+    if request is None:
+        raise HTTPException(status_code=404, detail="Richiesta non trovata.")
+    if request.status != "approved":
+        raise HTTPException(status_code=409, detail="Solo un'autorizzazione approvata può essere revocata.")
+    request.status = "cancelled"
+    await record_audit_event(
+        session,
+        actor_type="user",
+        actor_id=owner.id,
+        action="purchase_request.cancelled",
+        resource_type="purchase_request",
+        resource_id=request.id,
+        outcome="cancelled",
+        details={
+            "vendor": request.vendor,
+            "product_reference": request.product_reference,
+            "amount_eur": str(request.amount_eur),
+            "note": "Approval withdrawn; no external order or payment exists in the current implementation.",
+        },
+        correlation_id=request.idempotency_key,
+    )
+    await session.commit()
+    await session.refresh(request)
+    await notify_user(owner.id, {"type": "purchase_request.cancelled", "request_id": request.id})
+    return request
+
+
 @router.post("/purchase-requests/{request_id}/reject", response_model=PurchaseRequestRead, tags=["purchases"])
 async def reject_purchase_request(
     request_id: str,

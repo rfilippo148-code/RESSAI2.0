@@ -146,6 +146,16 @@ class RessaiController extends ChangeNotifier {
     }
   }
 
+  Future<void> cancelApprovedPurchase(String requestId) async {
+    try {
+      await _api?.cancelApprovedPurchaseRequest(requestId);
+      await refreshDashboard();
+    } catch (exception) {
+      error = _friendlyError(exception);
+      notifyListeners();
+    }
+  }
+
   Future<void> rejectPurchase(String requestId) async {
     try {
       await _api?.rejectPurchaseRequest(requestId);

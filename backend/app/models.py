@@ -96,7 +96,7 @@ class PurchaseApproval(Base):
         CheckConstraint("quantity > 0", name="ck_purchase_quantity_positive"),
         CheckConstraint("amount_eur > 0", name="ck_purchase_amount_positive"),
         CheckConstraint("currency = 'EUR'", name="ck_purchase_currency_eur"),
-        CheckConstraint("status IN ('pending', 'approved', 'rejected', 'expired')",
+        CheckConstraint("status IN ('pending', 'approved', 'rejected', 'expired', 'cancelled')",
                         name="ck_purchase_status_valid"),
         Index("ix_purchase_status_expiry", "status", "expires_at"),
     )
