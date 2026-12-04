@@ -179,3 +179,28 @@ class BudgetReservation(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="reserved")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SystemAlert(Base):
+    __tablename__ = "system_alerts"
+    __table_args__ = (
+        UniqueConstraint("fingerprint", name="uq_system_alert_fingerprint"),
+        CheckConstraint("severity IN ('critical', 'warning', 'info')", name="ck_system_alert_severity"),
+        CheckConstraint("status IN ('firing', 'acknowledged', 'resolved')", name="ck_system_alert_status"),
+        Index("ix_system_alert_status_received", "status", "received_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    fingerprint: Mapped[str] = mapped_column(String(128), nullable=False)
+    alert_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, default="warning")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="firing")
+    summary: Mapped[str] = mapped_column(String(500), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    labels: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    annotations: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    acknowledged_by: Mapped[str | None] = mapped_column(String(36))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

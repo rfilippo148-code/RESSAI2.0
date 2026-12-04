@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     litellm_base_url: str = "http://litellm:4000"
     litellm_api_key: SecretStr = SecretStr("")
     ai_model_routes_json: str = "[]"
+    alertmanager_webhook_secret_file: str = "/run/secrets/alertmanager_webhook_token"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     ai_monthly_budget_eur: float = Field(default=30, ge=0)
     infra_monthly_budget_eur: float = Field(default=20, ge=0)

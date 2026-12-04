@@ -75,3 +75,36 @@ class PlannedExpenseCreate(BaseModel):
     description: str = Field(min_length=3, max_length=500)
     amount_eur: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     due_at: datetime | None = None
+
+
+class AlertmanagerAlertPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    status: Literal["firing", "resolved"]
+    labels: dict[str, str] = Field(default_factory=dict)
+    annotations: dict[str, str] = Field(default_factory=dict)
+    starts_at: datetime = Field(alias="startsAt")
+    ends_at: datetime | None = Field(default=None, alias="endsAt")
+    fingerprint: str = Field(min_length=1, max_length=128)
+
+class AlertmanagerWebhookPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    receiver: str
+    status: Literal["firing", "resolved"]
+    alerts: list[AlertmanagerAlertPayload] = Field(max_length=100)
+
+class SystemAlertRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    fingerprint: str
+    alert_name: str
+    severity: str
+    status: str
+    summary: str
+    description: str
+    labels: dict[str, Any]
+    annotations: dict[str, Any]
+    starts_at: datetime
+    ends_at: datetime | None
+    received_at: datetime
+    acknowledged_at: datetime | None
+    acknowledged_by: str | None
