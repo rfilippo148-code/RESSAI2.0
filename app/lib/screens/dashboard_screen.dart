@@ -380,7 +380,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await controller.rejectPurchase(id);
     }
   }
-}
+
   Future<void> _confirmCancelPurchase(Map request) async {
     final id = request['id']?.toString();
     if (id == null) return;
@@ -401,7 +401,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-
+}
 class _SystemAlertCard extends StatelessWidget {
   const _SystemAlertCard({required this.alert, required this.onAcknowledge});
   final Map alert;
@@ -590,7 +590,6 @@ class _PurchaseCard extends StatelessWidget {
           const SizedBox(height: 6),
           const Text('La revoca libera il capitale: nessun ordine è stato eseguito.',
             style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-        ],
         ],
       ])),
     );
