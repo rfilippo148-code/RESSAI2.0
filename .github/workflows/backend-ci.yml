@@ -10,6 +10,25 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ressai_test
+          POSTGRES_USER: ressai
+          POSTGRES_PASSWORD: ressai_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ressai -d ressai_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP_ENV: test
+      APP_SECRET_KEY: test-only-secret-key-at-least-32-characters
+      DATABASE_URL: postgresql+asyncpg://ressai:ressai_test_password@localhost:5432/ressai_test
+      REDIS_URL: redis://localhost:6379/0
     defaults:
       run:
         working-directory: backend
@@ -22,4 +41,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - run: ruff check --select F app tests
+      - run: alembic upgrade head
+      - run: python -m app.cli
+      - run: python -m app.cli
       - run: pytest -q
