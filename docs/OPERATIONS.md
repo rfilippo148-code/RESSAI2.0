@@ -1,10 +1,10 @@
 # Sicurezza e operatività
 
-Deny-by-default, privilegi minimi, ruoli separati, bot con identità proprie. TLS fuori localhost; segreti in secret manager; rotazione e revoca. Password Argon2id, JWT da 15 minuti, rate limiting Redis sui tentativi di login, revoca immediata delle sessioni tramite token version e WebSocket autenticato con ricontrollo della sessione. Prima della produzione servono MFA, gestione sicura del bootstrap owner, revisione completa dei ruoli e test di penetrazione.
+Deny-by-default, privilegi minimi, ruoli separati, bot con identità proprie. TLS fuori localhost; segreti in secret manager; rotazione e revoca. Password Argon2id, JWT da 15 minuti, rate limiting Redis sui tentativi di login, revoca immediata delle sessioni tramite token version e WebSocket autenticato con ricontrollo della sessione. La scelta finale di autenticazione è ibrida: servizio specializzato per login/passkey/2FA; RESSAI gestisce autorizzazioni, permessi, sessioni, dispositivi, revoca sospetti e recupero protetto. Il provider specializzato non è ancora collegato. Prima della produzione servono MFA/passkey integrati, gestione sicura del bootstrap owner, revisione completa dei ruoli e test di penetrazione.
 
 Allegati: limiti dimensione, MIME, antivirus, sandbox e quarantena. Link e mittenti verificati; mai eseguire contenuti ricevuti. Log senza password, token o dati di pagamento. Audit append-only con hash chain e copia esterna WORM; hash chain nel solo DB non protegge da un amministratore DB.
 
-PostgreSQL, Redis, object storage, log, telemetria e backup in UE. Verificare DPA, sub-responsabili, accessi e trasferimenti extra-UE.
+PostgreSQL, Redis, object storage, log, telemetria e backup in UE. Stack osservabilità scelto: Grafana, Prometheus e Loki. Gestione segreti scelta: Infisical, con accessi separati, audit, rotazione e revoca; nessun segreto nel codice. Verificare DPA, sub-responsabili, accessi e trasferimenti extra-UE.
 
 Backup frequenti/PITR, copia giornaliera cifrata, seconda copia indipendente in UE, verifica integrità, retention iniziale 90 giorni e restore test documentati.
 

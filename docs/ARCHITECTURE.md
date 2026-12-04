@@ -33,3 +33,16 @@ AI: 30 EUR/mese; infrastruttura: 20 EUR/mese; capitale commerciale: 500 EUR, sep
 
 ## Avvio
 Tutti i dieci bot vengono predisposti per la simulazione di almeno 14 giorni, con integrazioni abilitate progressivamente e nessuna azione reale. Rapporto finale e approvazione esplicita prima del go-live. Monitoraggio intensivo 60 giorni e poi continuo.
+
+
+## Dashboard, autenticazione e sicurezza operativa
+La dashboard è interattiva e completa: capitale/utile/andamento, bot e avvisi, magazzino/vendite, acquisti in approvazione, grafici e confronto opportunità con aggiornamenti realtime. La personalizzazione è controllata: pannelli configurabili, ma informazioni importanti sempre accessibili. L'autenticazione è ibrida: servizio specializzato per login/passkey/2FA, mentre RESSAI gestisce autorizzazioni, ruoli, sessioni, dispositivi, revoca sospetti e recupero protetto.
+
+## Fotografia e pubblicazione
+Il Fotografo prepara 5–7 immagini realistiche, archivia originali/intermedie/finali per prodotto e piattaforma, distingue le immagini generate con AI e si ferma se la qualità o la fedeltà non sono garantite. Magazzino prepara l'articolo dopo la ricezione, ma la pubblicazione resta approvata dall'utente.
+
+## Segreteria
+Email ordinarie autonome; comunicazioni delicate approvate. Ricevute e fatture sono organizzate e inviate alla Contabilità; tracking coordinato con Vendite e Magazzino. Mai modificare coordinate bancarie sulla base di email. Antivirus, quarantena, verifica link/mittenti, idempotenza, audit e permessi minimi sono obbligatori.
+
+## Osservabilità e segreti
+Stack scelto: Grafana + Prometheus + Loki per metriche, log e dashboard; Infisical per segreti, rotazione, revoca e audit. Ogni provider e ogni copia dati deve rispettare la residenza UE.

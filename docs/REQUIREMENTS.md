@@ -35,6 +35,7 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - Sincronizzazione annunci automatica: quando un articolo viene venduto, aggiorna il Magazzino e sospende/rimuove gli altri annunci sulle piattaforme dove le API e le regole lo consentono.
 - Ordini e spedizioni: gestione automatica di flussi, stato, tracking e avvisi dove le integrazioni ufficiali lo permettono.
 - Preparazione fisica del pacco e consegna al corriere restano a carico dell'utente.
+- Prezzi adattivi per piattaforma: calcola il prezzo considerando costo d'acquisto, commissioni, spedizione, margine minimo, concorrenza, domanda e velocità di vendita; non scende mai sotto il margine minimo senza autorizzazione.
 - Gestione offerte adattiva: accetta, rifiuta o formula controproposte automaticamente solo entro margini, soglie e limiti configurati; fuori limite richiede decisione umana.
 - Resi, rimborsi e contestazioni: modalità ibrida con approvazione finale dell'utente.
 - Dashboard Vendite semplice e chiara.
@@ -45,7 +46,10 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - In fase iniziale non sono previste ubicazioni fisiche o scaffalature; il modello deve poterle introdurre in futuro.
 - Alla ricezione del pacco, registra automaticamente i dati disponibili e chiede all'utente soltanto la conferma di arrivo.
 - L'utente può segnalare un problema con un'azione/pulsante dedicato.
+- Dopo la conferma di ricezione, prepara automaticamente l'articolo per la vendita; la pubblicazione dell'annuncio richiede approvazione umana.
+- Gestisce automaticamente gli invenduti con valutazioni intelligenti e proposte di intervento; non applica riduzioni di prezzo fuori dalle soglie approvate.
 - Gli stati si aggiornano automaticamente sulla base di eventi verificati; la conferma di ricezione e la segnalazione problema restano azioni dell'utente.
+- Notifiche soltanto per problemi, anomalie o interventi richiesti.
 - Si integra con Vendite per evitare vendite multiple dello stesso articolo e per sincronizzare disponibilità.
 
 ### 3.3 Contabilità
@@ -75,6 +79,7 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - Fase iniziale: ricerca di singoli prodotti.
 - Lotti, stock all'ingrosso e liquidazioni di magazzino soltanto in una fase successiva, quando il capitale sarà sufficientemente elevato e la situazione finanziaria lo consentirà.
 - Ricerca opportunità e raccoglie prezzo, condizioni, venditore, disponibilità, spese, tempi e fonti.
+- Segnala offerte eccezionali ed errori di prezzo soltanto quando esiste capitale realmente disponibile; senza capitale libero continua la ricerca ordinaria, senza notifiche prioritarie o proposte d'acquisto.
 - Può proporre opportunità premium di qualità superiore e prezzo maggiore soltanto quando la Contabilità conferma capitale realmente libero dopo riserve, spese previste e acquisti approvati.
 - Se il capitale libero non è sufficiente, continua la ricerca ordinaria e non presenta opportunità premium come acquistabili.
 - Distingue sempre dati verificati, stime e informazioni mancanti.
@@ -87,6 +92,8 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - Rischio medio: approfondisce e richiede ulteriori riscontri.
 - Rischio alto: blocca la proposta.
 - Dati essenziali non verificabili: sospende la proposta fino a chiarimento.
+- Ricontrolli continui prima dell'invio al Gestore Acquisti e prima dell'acquisto.
+- Fornisce riepilogo immediato e rapporto completo delle verifiche.
 - Comunica esplicitamente quali verifiche non sono tecnicamente possibili.
 - Notifica solo eventi importanti e blocchi rilevanti.
 
@@ -105,12 +112,23 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 ### 3.8 Fotografo
 - Isola il soggetto e migliora la presentazione delle fotografie.
 - Stile scelto: ambientazione contestuale realistica ("context").
+- Produce 5–7 immagini di qualità elevata e realistica per prodotto, nei limiti richiesti dalla piattaforma.
+- Eventuali immagini aggiuntive generate con AI devono essere chiaramente distinte dalle fotografie reali.
+- Conserva originali, versioni intermedie e finali, organizzate per prodotto e piattaforma.
+- Procede senza approvazione quando tutti i controlli di qualità e fedeltà sono superati; se le foto non sono sufficienti, blocca il lavoro e chiede nuove immagini.
+- Apprendimento moderato; notifiche soltanto per problemi o intervento necessario.
 - Mantiene fedeli colori, forme, marchi, dettagli e condizioni reali del prodotto.
 - Non altera difetti, usura, autenticità o stato dell'articolo e non crea immagini che possano ingannare l'acquirente.
 - Prepara immagini e contenuti per gli annunci; pubblicazione e modifica rispettano permessi e regole del marketplace.
 
 ### 3.9 Segreteria
-- Gestisce bozze, comunicazioni, ricevute, documenti, tracking e attività amministrative.
+- Gestisce email RESSAI, marketplace, fornitori, clienti e corrieri; email ordinarie autonome, comunicazioni delicate con approvazione.
+- Gestisce bozze, comunicazioni, ricevute, documenti, tracking, scadenze, archivio e report amministrativi.
+- Organizza ricevute e fatture e le trasmette alla Contabilità; coordina tracking con Magazzino e Vendite.
+- Rileva phishing, truffe, impersonificazione e contenuti sospetti; blocca azioni insicure.
+- Non modifica mai coordinate bancarie sulla base di istruzioni ricevute via email.
+- Permessi minimi, protezione elevata, privacy rigorosa, backup/versionamento/conservazione e controllo degli account.
+- Notifiche soltanto per problemi importanti o interventi necessari.
 - Coda di invio con idempotenza e prevenzione dei duplicati.
 - Registro completo e non alterabile di comunicazioni, tentativi, approvazioni ed esiti.
 - Scansione antivirus e sandbox degli allegati; limiti di formato e dimensione.
@@ -120,13 +138,16 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 - Dominio ed email aziendale sono rinviati; in avvio si privilegiano soluzioni gratuite/economiche.
 
 ### 3.10 Controllo Sistema
-- Monitoraggio H24 e in tempo reale di CPU, memoria, storage, database, code, errori, latenza, consumi, anomalie e segnali di guasto.
-- Diagnosi e recupero automatici solo quando la procedura è sicura e verificabile.
+- Stack di monitoraggio scelto: Grafana, Prometheus e Loki.
+- Gestione centralizzata dei segreti scelta: Infisical, con accessi separati, audit, rotazione e revoca; nessun segreto nel codice.
+- Monitoraggio H24 e in tempo reale di CPU, RAM, storage, database, code Redis/Celery, errori, blocchi, latenza, prestazioni, consumi e anomalie.
+- Diagnosi, correzione e verifica automatiche; se un bot o componente è guasto o a rischio, lo isola o mette in pausa in sicurezza.
 - Isolamento o pausa automatica dei componenti sospetti; possibilità di pausa globale e individuale.
 - Backup separati e frequenti, verifica integrità, ripristino selettivo e riconciliazione dei dati.
 - Sicurezza elevata, rilevamento intrusioni e controllo accessi.
 - Controlla coerenza tra approvazioni, pagamenti, ordini, magazzino e contabilità.
-- Aggiornamenti prima testati in ambiente isolato; rollback disponibile.
+- Aggiornamenti testati in ambiente isolato prima del rilascio; rollback alla versione precedente disponibile.
+- Modifiche critiche, operazioni rischiose e azioni irreversibili richiedono approvazione umana.
 - Modifiche critiche richiedono approvazione umana.
 - Simulazioni periodiche di guasto e ripristino.
 - Ottimizza i costi e preferisce metriche/regole deterministiche all'uso superfluo di AI.
@@ -172,3 +193,10 @@ RESSAI è un sistema di automazione aziendale con dieci bot specializzati, coord
 ## 7. Stato di implementazione
 
 La presente specifica è il riferimento funzionale. I moduli, le API, le integrazioni, i controlli, i test e l'infrastruttura sono da considerarsi implementati soltanto quando esistono nel repository, superano test pertinenti e sono stati verificati. Le API attuali non autorizzano ordini o pagamenti reali.
+
+
+## 8. Dashboard, personalizzazione e autenticazione
+
+- Dashboard scelta: opzione B, interattiva completa. Deve mostrare capitale, utile e andamento, dieci bot e avvisi, magazzino e vendite, acquisti da approvare, grafici interattivi, confronto e selezione delle opportunità e aggiornamenti realtime.
+- Personalizzazione scelta: opzione B, controllata. L'utente può mostrare/nascondere pannelli e ripristinare il layout; non può compromettere leggibilità o nascondere informazioni importanti di sicurezza/finanza.
+- Autenticazione scelta: opzione C, ibrida. Un servizio specializzato gestisce login, passkey e 2FA; RESSAI mantiene internamente autorizzazioni, permessi, sessioni, dispositivi, revoca accessi sospetti e recupero protetto. I bot possono gestire attività operative consentite ma non approvare acquisti o autorizzare operazioni riservate all'utente.
