@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/api_client.dart';
+import 'data/event_stream.dart';
 
 class RessaiController extends ChangeNotifier {
   static const _storage = FlutterSecureStorage();
   static const _configuredUrl = String.fromEnvironment('RESSAI_API_URL');
 
   ApiClient? _api;
+  RessaiEventStream? _events;
   Map<String, dynamic>? user;
   List<dynamic> bots = [];
   List<dynamic> budgets = [];
@@ -27,6 +29,7 @@ class RessaiController extends ChangeNotifier {
         _api = ApiClient(baseUrl: url, storage: _storage);
         user = await _api!.me();
         await refreshDashboard();
+        _connectEvents(url);
       }
     } catch (exception) {
       error = _friendlyError(exception);
@@ -69,8 +72,11 @@ class RessaiController extends ChangeNotifier {
       _api = candidate;
       user = profile;
       await refreshDashboard();
+      _connectEvents(normalizedUrl);
     } catch (exception) {
       candidate?.dispose();
+      await _events?.dispose();
+      _events = null;
       error = _friendlyError(exception);
       user = null;
       _api = null;
@@ -126,7 +132,18 @@ class RessaiController extends ChangeNotifier {
     }
   }
 
+  void _connectEvents(String url) {
+    _events?.dispose();
+    _events = RessaiEventStream(
+      baseUrl: url,
+      storage: _storage,
+      onEvent: (_) => refreshDashboard(),
+    )..start();
+  }
+
   Future<void> signOut() async {
+    await _events?.dispose();
+    _events = null;
     try {
       await _api?.logout();
     } catch (_) {
@@ -149,6 +166,7 @@ class RessaiController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _events?.dispose();
     _api?.dispose();
     super.dispose();
   }

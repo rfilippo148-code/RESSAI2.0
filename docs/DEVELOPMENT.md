@@ -53,3 +53,6 @@ Il file `docker-compose.app.yml` è una configurazione di sviluppo e non un depl
 - Il registro consumi mensile distingue budget AI condiviso e infrastruttura. La funzione `record_budget_usage` applica un limite rigido, serializza gli aggiornamenti concorrenti e rifiuta i consumi oltre soglia; le chiavi idempotenti impediscono doppie registrazioni.
 - Il budget AI può essere analizzato per bot. Non è ancora collegato a un provider AI, quindi nessun consumo API viene generato automaticamente.
 - Gli acquisti sono espressi in EUR finché non sarà realizzato e testato un modulo di conversione valutaria. Le richieste approvate riservano capitale ma non eseguono ordini o pagamenti.
+
+
+L'app Flutter usa REST per login, dashboard, budget, capitale e richieste di acquisto. Il canale WebSocket autenticato riceve eventi utente e aggiorna la dashboard; invia heartbeat periodici e tenta la riconnessione con backoff. Il backend ricontrolla scadenza e revoca della sessione sugli heartbeat e almeno ogni 45 secondi.

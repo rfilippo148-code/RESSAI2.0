@@ -53,11 +53,38 @@ async def stream_user_events(websocket: WebSocket) -> None:
                     await websocket.send_text(message["data"])
 
         sender = asyncio.create_task(forward_events())
+        async def validate_live_session() -> bool:
+            try:
+                current_payload = decode_access_token(token)
+            except Exception:
+                await websocket.close(code=4401)
+                return False
+            async with SessionLocal() as check_session:
+                current_user = await check_session.get(User, user_id)
+                if (
+                    current_user is None
+                    or not current_user.is_active
+                    or current_payload.get("ver") != current_user.token_version
+                ):
+                    await websocket.close(code=4401)
+                    return False
+            return True
+
         while True:
-            message = await websocket.receive()
+            try:
+                message = await asyncio.wait_for(websocket.receive(), timeout=45)
+            except asyncio.TimeoutError:
+                if not await validate_live_session():
+                    break
+                continue
             if message["type"] == "websocket.disconnect":
                 break
-            if message.get("text") not in (None, "ping"):
+            incoming = message.get("text")
+            if incoming == "ping":
+                if not await validate_live_session():
+                    break
+                await websocket.send_text(json.dumps({"type": "pong"}))
+            elif incoming is not None:
                 await websocket.close(code=1008)
                 break
     except WebSocketDisconnect:
