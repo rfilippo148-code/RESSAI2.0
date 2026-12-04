@@ -1,5 +1,4 @@
 import 'dart:ui';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 void main() => runApp(const RessaiApp());
@@ -19,11 +18,11 @@ class RessaiApp extends StatelessWidget {
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
   static const bots = <(String, IconData)>[
-    ('Vendite', CupertinoIcons.chart_bar), ('Magazzino', CupertinoIcons.cube_box),
-    ('Contabilità', CupertinoIcons.doc_text), ('Gestore Acquisti', CupertinoIcons.cart),
-    ('Cercatore', CupertinoIcons.search), ('Controllore', CupertinoIcons.checkmark_shield),
-    ('Analista', CupertinoIcons.chart_bar_alt_fill), ('Fotografo', CupertinoIcons.camera),
-    ('Segreteria', CupertinoIcons.mail), ('Controllo Sistema', CupertinoIcons.waveform_path_ecg),
+    ('Vendite', Icons.bar_chart_rounded), ('Magazzino', Icons.inventory_2_outlined),
+    ('Contabilità', Icons.description_outlined), ('Gestore Acquisti', Icons.shopping_cart_outlined),
+    ('Cercatore', Icons.search), ('Controllore', Icons.verified_user_outlined),
+    ('Analista', Icons.analytics_outlined), ('Fotografo', Icons.camera_alt_outlined),
+    ('Segreteria', Icons.mail_outline), ('Controllo Sistema', Icons.monitor_heart_outlined),
   ];
 
   @override
@@ -40,7 +39,7 @@ class DashboardPage extends StatelessWidget {
         const GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('STATO DEL SISTEMA', style: TextStyle(fontSize: 10, letterSpacing: 1.4, color: Color(0xFF8793A4), fontWeight: FontWeight.w700)),
           SizedBox(height: 12),
-          Row(children: [Icon(CupertinoIcons.shield_lefthalf_filled, color: Color(0xFF3B806D)), SizedBox(width: 9), Text('Ambiente di simulazione', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))]),
+          Row(children: [Icon(Icons.shield_outlined, color: Color(0xFF3B806D)), SizedBox(width: 9), Text('Ambiente di simulazione', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))]),
           SizedBox(height: 8),
           Text('Operazioni reali disabilitate. Nessun acquisto o pagamento può essere eseguito.', style: TextStyle(color: Color(0xFF64748B), height: 1.4)),
         ])),
@@ -73,7 +72,7 @@ class DashboardPage extends StatelessWidget {
 }
 
 class Metric extends StatelessWidget {
-  const Metric({required this.label, required this.value});
+  const Metric({super.key, required this.label, required this.value});
   final String label;
   final String value;
   @override
@@ -85,7 +84,7 @@ class Metric extends StatelessWidget {
 }
 
 class GlassCard extends StatelessWidget {
-  const GlassCard({required this.child, this.padding = const EdgeInsets.all(18)});
+  const GlassCard({super.key, required this.child, this.padding = const EdgeInsets.all(18)});
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override
