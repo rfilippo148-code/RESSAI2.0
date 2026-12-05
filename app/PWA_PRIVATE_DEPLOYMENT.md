@@ -1,61 +1,82 @@
-# RESSAI PWA — pubblicazione privata e installazione
+# RESSAI PWA — pubblicazione privata
 
-## Stato verificato
+## Stato
 
-- La compilazione Flutter Web è passata nella CI.
-- L'artefatto `ressai-pwa-web` è stato generato dal commit `e2641fe2eb8d17312bed58ded805c116c309827f`.
-- La build è stata corretta per essere pubblicata alla radice di un host HTTPS (base path `/`).
-- Il frontend non è ancora pubblicato e non esiste ancora un indirizzo HTTPS di produzione.
-- Il backend non è ancora distribuito su un server pubblico HTTPS con PostgreSQL e Redis gestiti.
-- Nessun dominio è stato acquistato o collegato; nessun servizio esterno è stato autorizzato.
+- Flutter Web e Backend CI sono risultati superati sul commit `822fe4b5b5caf4a363e492dc9080dfc4b9b3183f`.
+- La build PWA viene generata come artefatto GitHub Actions.
+- È presente una configurazione Cloudflare Workers Static Assets (`app/wrangler.jsonc`).
+- Il workflow di deploy è predisposto, ma resta intenzionalmente bloccato finché non sono configurati e verificati Cloudflare Access e i segreti GitHub.
+- Il frontend non è ancora pubblicato.
+- Il backend FastAPI non è ancora distribuito su un server HTTPS con PostgreSQL e Redis gestiti.
 
-## Che cosa significa "privato"
+## 1. Creare il Worker iniziale
 
-Un dominio o hostname non diventa privato perché è difficile da indovinare. Per rendere RESSAI accessibile soltanto al proprietario servono due livelli:
+Nel pannello Cloudflare:
+1. Aprire **Workers & Pages**.
+2. Selezionare **Create application** e poi **Create Worker**.
+3. Scegliere il template **Hello World**.
+4. Assegnare esattamente il nome `ressai-private` e fare Deploy.
+5. Annotare l'indirizzo assegnato, nel formato `ressai-private.<sottodominio-account>.workers.dev`.
 
-1. **Accesso al sito:** un gateway di identità davanti al frontend, con policy che consenta soltanto l'indirizzo email autorizzato. Cloudflare Access è una possibile soluzione; la sua attivazione richiede un account Cloudflare e la configurazione dal relativo pannello.
-2. **Accesso ai dati e alle funzioni:** il login RESSAI, i token brevi, i controlli di ruolo e le autorizzazioni già presenti nel backend. Il frontend non deve mai contenere password, chiavi o segreti.
+Il Worker iniziale contiene soltanto la pagina di prova, non dati o funzioni RESSAI. Serve a rendere disponibile l'hostname prima di applicare il gateway. Completare subito il passaggio seguente, prima di distribuire il frontend RESSAI.
 
-L'URL può essere tecnicamente raggiungibile da Internet, ma il gateway deve impedire di caricare l'applicazione a chi non è autorizzato. Non inserire mai un indirizzo email o un token personale nel codice del repository.
+## 2. Proteggere l'hostname con Cloudflare Access
 
-## Percorso di pubblicazione senza acquistare un dominio
+1. Aprire **Zero Trust** → **Access** → **Applications**.
+2. Selezionare **Add an application** → **Self-hosted**.
+3. Inserire l'hostname completo del Worker, senza `https://` e senza percorsi.
+4. Creare una policy con azione **Allow** e criterio **Emails** contenente esclusivamente l'indirizzo email del proprietario.
+5. Usare **One-time PIN** come metodo di autenticazione email, se richiesto.
+6. Salvare la configurazione.
+7. Aprire l'hostname in una finestra privata: deve chiedere autenticazione. Verificare che l'email autorizzata entri e che un altro indirizzo non sia ammesso.
 
-È possibile usare un hostname assegnato dal provider invece di acquistare subito un dominio. Per esempio, Cloudflare Workers può assegnare un hostname `workers.dev`; Cloudflare Access documenta la protezione di hostname Workers, inclusi quelli `workers.dev`. Questa è soltanto un'opzione tecnica, non un account creato o un provider già scelto.
+Non impostare una policy Allow generica, un dominio email intero o l'accesso pubblico. L'hostname `workers.dev` è pubblico per impostazione predefinita: Access è il livello che lo rende riservato.
 
-Prima della pubblicazione:
-- creare/approvare l'account del provider;
-- abilitare l'hostname HTTPS;
-- creare una policy Access che ammetta unicamente l'email del proprietario;
-- verificare che l'hostname non abbia percorsi alternativi pubblici;
-- non pubblicare l'API backend insieme ai file statici.
+## 3. Collegare GitHub a Cloudflare
 
-## Backend e collegamento
+Nel pannello Cloudflare creare un API Token personalizzato con il permesso minimo necessario per distribuire Workers (Account → Workers Scripts → Edit) e copiare l'Account ID dalla pagina Overview dell'account. Non inviare token o ID in chat.
 
-L'API richiede un endpoint HTTPS stabile. Redis in produzione deve usare TLS; PostgreSQL deve essere remoto e con credenziali dedicate; `APP_SECRET_KEY` deve essere casuale e di almeno 32 caratteri; `CORS_ORIGINS` deve contenere soltanto l'origine HTTPS esatta della PWA, senza wildcard. Il backend deve essere avviato con `APP_ENV=production` e `APP_DEBUG=false`.
+Nel repository GitHub `rfilippo148-code/RESSAI2.0`:
+1. Aprire **Settings** → **Secrets and variables** → **Actions**.
+2. Creare il repository secret `CLOUDFLARE_API_TOKEN` con il token appena creato.
+3. Creare il repository secret `CLOUDFLARE_ACCOUNT_ID` con l'Account ID.
+4. In **Variables**, creare `CLOUDFLARE_ACCESS_CONFIGURED` con valore `true`, ma soltanto dopo aver completato e testato il gateway Access.
 
-Quando il backend sarà pubblicato, il suo indirizzo HTTPS va inserito nella schermata di accesso RESSAI come URL del server. Il client Web usa WSS per gli aggiornamenti in tempo reale. Non esporre Redis, PostgreSQL, LiteLLM o porte amministrative su Internet.
+Il workflow Flutter CI costruisce e verifica la PWA. Il job di pubblicazione scarica quell'artefatto e distribuisce `app/build/web` tramite `app/wrangler.jsonc`. Il job non pubblica nulla se mancano i due secret o se la variabile di conferma Access non vale `true`. Le pull request non pubblicano.
 
-Il backend attuale contiene controlli di produzione che impediscono l'avvio se mancano configurazioni sicure. Non disabilitarli per facilitare il deploy. La scelta di hosting/database/Redis e la verifica della localizzazione UE restano da approvare prima di inserire credenziali.
+## 4. Backend separato
 
-## Installazione su iPhone
+La PWA statica non ospita il backend Python. Per usare RESSAI realmente serve un host HTTPS per FastAPI, un PostgreSQL gestito e Redis gestito con TLS. Occorrono inoltre:
+- `APP_SECRET_KEY` casuale e robusta;
+- `APP_ENV=production` e `APP_DEBUG=false`;
+- `CORS_ORIGINS` limitato all'origine esatta della PWA;
+- URL API HTTPS e WebSocket WSS;
+- backup e monitoraggio.
 
-Dopo che frontend e backend sono effettivamente online:
-1. Aprire l'hostname HTTPS in Safari e superare il gateway di accesso.
+Non pubblicare porte di PostgreSQL, Redis o servizi amministrativi. La scelta del provider backend e dei relativi costi deve essere approvata prima di attivare un servizio. Non usare il capitale destinato agli acquisti per coprire questi costi senza autorizzazione.
+
+## 5. Installazione su iPhone
+
+Solo dopo aver pubblicato frontend e backend:
+1. Aprire l'hostname HTTPS in Safari e superare Cloudflare Access.
 2. Accedere a RESSAI con le credenziali applicative.
 3. Toccare Condividi → Aggiungi alla schermata Home.
 4. Attivare, se proposto, Apri come app Web e confermare.
-5. Aprire l'icona RESSAI e verificare login, dashboard, API e WebSocket.
+5. Verificare login, dashboard, API e WebSocket.
 
-## Limiti
+## Sicurezza e limiti
 
+- Un hostname difficile da indovinare non è privato: serve Access.
 - Il gateway protegge la pagina; il backend deve comunque autorizzare ogni singola richiesta.
-- L'app Web può essere sospesa da iOS in background: i bot e i worker devono funzionare sul server, non sul telefono.
-- Le notifiche push non sono incluse in questa fase.
+- Per RESSAI con WebSocket va usata la protezione Access basata sull'hostname: la protezione Worker-level non supporta attualmente gli upgrade WebSocket.
+- iOS può sospendere una PWA in background: i bot e i processi devono funzionare sul server, non sul telefono.
 - La pubblicazione non abilita ordini, pagamenti o acquisti reali.
-- Non è possibile completare l'attivazione del dominio/gateway o il deploy del backend senza l'account del provider, l'autorizzazione del proprietario e i segreti di deploy. Non inviare password o token in chat.
+- Non inviare password, codici OTP o API token in chat.
 
-## Riferimenti tecnici
+## Riferimenti ufficiali
 
-- Cloudflare Pages Git integration: https://developers.cloudflare.com/pages/get-started/git-integration/
-- Cloudflare Access per hostname Workers: https://developers.cloudflare.com/workers/configuration/cloudflare-access/
-- Flutter Web deployment: https://docs.flutter.dev/deployment/web
+- [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+- [Cloudflare Access per hostname Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
+- [workers.dev e protezione Access](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+- [Deploy Workers con GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+- [Flutter Web deployment](https://docs.flutter.dev/deployment/web)
