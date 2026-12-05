@@ -28,7 +28,9 @@ jobs:
       - name: Generate PWA icons
         run: python ../scripts/generate_pwa_icons.py
       - name: Build installable Web app
-        run: flutter build web --release --base-href /RESSAI2.0/
+        run: flutter build web --release --base-href /
+      - name: Verify PWA entry points
+        run: test -s build/web/index.html && test -s build/web/manifest.json && test -s build/web/icons/apple-touch-icon.png && test -s build/web/icons/icon-192.png && test -s build/web/icons/icon-512.png
       - name: Upload PWA build
         uses: actions/upload-artifact@v4
         with:
