@@ -48,6 +48,17 @@ Dopo aver configurato tutti i cinque GitHub Actions Secrets:
 - La pipeline non abilita ordini, pagamenti o integrazioni operative di RESSAI.
 - Il Bundle Identifier deve essere deciso prima di creare l'App ID e il provisioning profile; non viene inventato automaticamente.
 
+## Caso: si dispone soltanto di un iPhone
+
+Con il solo iPhone non è possibile eseguire Xcode, creare localmente una firma iOS di sviluppo o installare direttamente una build non firmata. GitHub Actions può compilare l'app su un runner macOS, ma una build non firmata non è installabile su un iPhone.
+
+Le strade realistiche sono:
+
+- **Senza abbonamento Apple:** si può continuare a sviluppare e verificare il codice e generare build non firmate nel cloud. Per la firma gratuita di sviluppo e l'installazione diretta tramite Xcode serve comunque l'accesso a un Mac con Xcode; la firma gratuita ha inoltre limiti e scadenza breve.
+- **Distribuzione privata senza Mac personale:** Apple Developer Program a pagamento, certificato e profilo Ad Hoc, più la pipeline cloud già predisposta. L'abbonamento non viene attivato né acquistato automaticamente.
+
+Quindi, finché non sarà disponibile una delle condizioni necessarie alla firma, RESSAI può essere sviluppato e testato nelle pipeline, ma non può essere installato come app nativa sul solo iPhone. Non chiedere all'utente di inviare certificati, password o chiavi private in chat.
+
 ## Stato
 
 - [x] Build iOS Release non firmata.
