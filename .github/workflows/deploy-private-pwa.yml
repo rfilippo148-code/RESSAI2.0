@@ -1,0 +1,37 @@
+name: Deploy private RESSAI PWA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ressai-private-pwa-deploy
+  cancel-in-progress: true
+jobs:
+  deploy:
+    if: vars.CLOUDFLARE_ACCESS_CONFIGURED == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate PWA icons
+        run: python ../scripts/generate_pwa_icons.py
+      - name: Build PWA
+        run: flutter build web --release --base-href /
+      - name: Verify PWA files
+        run: test -s build/web/index.html && test -s build/web/manifest.json && test -s build/web/icons/apple-touch-icon.png && test -s build/web/icons/icon-192.png && test -s build/web/icons/icon-512.png
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: app
+          command: deploy --config wrangler.jsonc
