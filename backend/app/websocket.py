@@ -22,9 +22,25 @@ async def stream_user_events(websocket: WebSocket) -> None:
     if origin and origin not in settings.cors_origins:
         await websocket.close(code=1008)
         return
-    authorization = websocket.headers.get("authorization", "")
-    scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token:
+
+    # Native clients use the Authorization header. Browsers cannot set custom
+    # WebSocket headers, so the PWA sends the short-lived access token as the
+    # second negotiated subprotocol. It is never placed in the URL.
+    protocols = websocket.scope.get("subprotocols", [])
+    token = ""
+    accepted_protocol = None
+    if "ressai-auth" in protocols:
+        auth_index = protocols.index("ressai-auth")
+        if auth_index + 1 < len(protocols):
+            token = protocols[auth_index + 1]
+            accepted_protocol = "ressai-auth"
+    if not token:
+        authorization = websocket.headers.get("authorization", "")
+        scheme, _, header_token = authorization.partition(" ")
+        if scheme.lower() == "bearer":
+            token = header_token
+
+    if not token:
         await websocket.close(code=4401)
         return
     try:
@@ -39,7 +55,7 @@ async def stream_user_events(websocket: WebSocket) -> None:
             return
         user_id = user.id
 
-    await websocket.accept()
+    await websocket.accept(subprotocol=accepted_protocol)
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     pubsub = redis.pubsub()
     sender: asyncio.Task | None = None
@@ -53,6 +69,7 @@ async def stream_user_events(websocket: WebSocket) -> None:
                     await websocket.send_text(message["data"])
 
         sender = asyncio.create_task(forward_events())
+
         async def validate_live_session() -> bool:
             try:
                 current_payload = decode_access_token(token)

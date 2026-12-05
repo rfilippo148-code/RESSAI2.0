@@ -6,7 +6,7 @@ RESSAI is being developed as a coordinated business-automation platform with ten
 
 ## Approved technical architecture
 
-- Flutter: iPhone, Android and desktop client.
+- Flutter: iPhone, Android, desktop and installable Web/PWA client. The PWA is prepared for iPhone Home Screen installation; deployment awaits an HTTPS origin and a configured backend.
 - Python + FastAPI backend.
 - PostgreSQL central database.
 - Redis + Celery asynchronous queues.
@@ -45,7 +45,7 @@ The approved functional baseline is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.
 - `docker-compose.app.yml`: local API service and ten isolated worker containers.
 - `backend/alembic/`: PostgreSQL schema migrations.
 - `backend/tests/`: automated backend tests.
-- `.github/workflows/`: backend and Flutter CI.
+- `.github/workflows/`: backend, Flutter, iOS and PWA build CI.
 - `docs/`: functional specification, architecture, development and operations.
 
 ## Local development
