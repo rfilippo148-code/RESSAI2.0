@@ -42,7 +42,7 @@ Nel repository GitHub `rfilippo148-code/RESSAI2.0`:
 3. Creare il repository secret `CLOUDFLARE_ACCOUNT_ID` con l'Account ID.
 4. In **Variables**, creare `CLOUDFLARE_ACCESS_CONFIGURED` con valore `true`, ma soltanto dopo aver completato e testato il gateway Access.
 
-Il workflow Flutter CI costruisce e verifica la PWA. Il job di pubblicazione scarica quell'artefatto e distribuisce `app/build/web` tramite `app/wrangler.jsonc`. Il job non pubblica nulla se mancano i due secret o se la variabile di conferma Access non vale `true`. Le pull request non pubblicano.
+Il workflow Flutter CI continua a verificare la PWA. Il workflow separato `.github/workflows/deploy-private-pwa.yml` ricostruisce il frontend e lo distribuisce tramite `app/wrangler.jsonc` solo quando la variabile `CLOUDFLARE_ACCESS_CONFIGURED` vale `true`. Per questo motivo non impostare la variabile prima di aver creato e testato la policy Access e prima di aver salvato entrambi i secret GitHub.
 
 ## 4. Backend separato
 
